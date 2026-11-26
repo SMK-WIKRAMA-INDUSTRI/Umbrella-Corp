@@ -38,6 +38,8 @@ import {
 import { UmbrellaLogo } from './UmbrellaLogo';
 import { AnimeBackground } from './AnimeBackground';
 import { ColdEmailCrowdHero } from './ui/cold-email-crowd-hero';
+import { TestimonialGlobe } from './ui/testimonial-globe';
+import { TESTIMONIAL_GLOBE_REVIEWS } from './ui/testimonial-globe-demo';
 import { AuthModal } from './AuthModal';
 import { RoomBookingModal } from './RoomBookingModal';
 import { MedicalRecordsModal } from './MedicalRecordsModal';
@@ -1844,6 +1846,29 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
               Riwayat percakapan dapat dihapus seketika dengan satu tombol untuk menjaga privasi pasien secara menyeluruh.
             </p>
           </div>
+        </div>
+      </section>
+
+      {/* Testimoni Pasien dari Berbagai Kota (di atas footer) */}
+      <section className="py-12 sm:py-20 bg-white border-t border-[#E2E8F0]">
+        <div className="max-w-[1400px] mx-auto px-4 sm:px-6">
+          <TestimonialGlobe
+            items={TESTIMONIAL_GLOBE_REVIEWS}
+            eyebrow="Testimoni Pasien"
+            heading="Cerita pasien dari berbagai kota."
+            autoplay
+            interval={4000}
+            labels={{
+              previous: "Ulasan sebelumnya",
+              next: "Ulasan berikutnya",
+              pin: "Tampilkan ulasan dari",
+              reviews: "ulasan",
+              review: "ulasan",
+              average: "rata-rata",
+              countries: "negara",
+              country: "negara",
+            }}
+          />
         </div>
       </section>
 

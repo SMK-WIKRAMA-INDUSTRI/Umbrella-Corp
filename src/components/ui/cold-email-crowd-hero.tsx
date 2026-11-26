@@ -286,7 +286,7 @@ export function ColdEmailCrowdHero({ brand = "Umbrella Healthcare", data = DEFAU
           ) : (
             <a className="btn pri" href="#">Mulai Konsultasi AI</a>
           )}
-          <a className="btn" href="#fitur-layanan">Lihat cara kerja</a>
+          <a className="btn" href="#fitur-layanan">Lihat Selengkapnya</a>
         </div>
       </main>
       <div className="crowd" aria-hidden="true" />

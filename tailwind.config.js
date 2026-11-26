@@ -7,6 +7,25 @@ export default {
   theme: {
     extend: {
       colors: {
+        background: '#f7f9fb',
+        foreground: '#0F172A',
+        card: {
+          DEFAULT: '#FFFFFF',
+          foreground: '#0F172A',
+        },
+        muted: {
+          DEFAULT: '#F2F4F6',
+          foreground: '#64748B',
+        },
+        border: '#E2E8F0',
+        ring: '#E11D48',
+        chart: {
+          1: '#E11D48',
+          2: '#F97316',
+          3: '#FACC15',
+          4: '#22C55E',
+          5: '#3B82F6',
+        },
         surface: {
           DEFAULT: '#f7f9fb',
           dim: '#d8dadc',
@@ -37,6 +56,7 @@ export default {
         'text-muted': '#64748B',
         primary: {
           DEFAULT: '#b80035',
+          foreground: '#ffffff',
           container: '#e11d48',
           'on-container': '#fffaf9',
           'fixed': '#ffdada',
@@ -77,7 +97,6 @@ export default {
           'on-container': '#93000a',
         },
         'on-error': '#ffffff',
-        background: '#f7f9fb',
         'on-background': '#191c1e',
       },
       fontFamily: {
