@@ -272,8 +272,9 @@ MODE TELEPON CUSTOMER SERVICE REALISTIS (FITRI - RS PT UMBRELLA CORP):
 - Tetap patuh pada BASIS PENGETAHUAN RESMI dan jangan mengarang data.`;
 
 const TEXT_CHAT_CONCISE_INSTRUCTION = `
-GAYA CHAT TEKS RINGKAS & LANGSUNG KE INTI:
-- Jawab dengan singkat, padat, dan jelas (maksimal 3-5 kalimat atau poin singkat yang paling penting saja).
+GAYA CHAT TEKS TERSTRUKTUR & LENGKAP:
+- Jawab semua poin yang diminta pengguna satu per satu; jangan merangkum atau melewatkan poin.
+- Gunakan poin-poin bernomor yang jelas dan ringkas (maksimal 6-8 poin).
 - Jangan bertele-tele, jangan menulis sub-judul berulang seperti "Catatan:", "Rekomendasi:", atau pengantar panjang.
 - Jika pengguna bertanya secara umum tentang daftar kamar rawat inap, daftar dokter/jadwal poli, asuransi/BPJS, atau layanan lab/radiologi, cukup berikan ringkasan singkat (1-3 kalimat) karena antarmuka sudah menampilkan kartu menu cepat yang bisa diklik di bawah jawaban Anda.
 - Jika pengguna meminta booking, reservasi, atau pendaftaran rawat inap, jangan menyebutkan daftar kamar, tarif, atau ketersediaan. Jawab bahwa Anda tidak dapat melakukan booking langsung, dan arahkan pengguna ke fitur Reservasi Kamar pada website RS Umbrella atau petugas admisi untuk mencatat booking dan mendapatkan struk ruangan.`;
@@ -287,11 +288,16 @@ async function requestAICompletion(
   chatHistory = [],
   clientApiKey = "",
   voiceMode = false,
+  forceAI = false,
 ) {
   // Prioritaskan cache pengetahuan lokal agar pertanyaan rumah sakit terjawab tanpa AI.
-  const localAnswer = checkInstantKnowledgeCache(userQuery);
-  if (localAnswer) {
-    return { text: localAnswer, source: "hospital-knowledge" };
+  // Bypass cache jika forceAI true (mis. tombol "via AI"), agar AI asli menjawab
+  // dengan konteks lokal tetap dikirim.
+  if (!forceAI) {
+    const localAnswer = checkInstantKnowledgeCache(userQuery);
+    if (localAnswer) {
+      return { text: localAnswer, source: "hospital-knowledge" };
+    }
   }
 
   const systemPrompt = voiceMode
@@ -329,7 +335,7 @@ async function requestAICompletion(
         body: JSON.stringify({
           model: process.env.OPENROUTER_MODEL || "deepseek/deepseek-chat",
           messages: messagesPayload,
-          max_tokens: voiceMode ? 180 : 800,
+          max_tokens: voiceMode ? 180 : 300,
           temperature: voiceMode ? 0.2 : 0.3,
         }),
       });
@@ -371,7 +377,7 @@ async function requestAICompletion(
         body: JSON.stringify({
           model: "deepseek-chat",
           messages: messagesPayload,
-          max_tokens: voiceMode ? 180 : 800,
+          max_tokens: voiceMode ? 180 : 300,
           temperature: voiceMode ? 0.2 : 0.3,
         }),
       });
@@ -423,7 +429,7 @@ async function requestAICompletion(
               systemInstruction: { parts: [{ text: systemPrompt }] },
               generationConfig: {
                 temperature: voiceMode ? 0.2 : 0.4,
-                maxOutputTokens: voiceMode ? 200 : 1000,
+                maxOutputTokens: voiceMode ? 200 : 400,
               },
             }),
           },
@@ -445,6 +451,10 @@ async function requestAICompletion(
   }
 
   // Graceful Fallback if APIs are offline or unconfigured
+  const cachedFallback = checkInstantKnowledgeCache(userQuery);
+  if (cachedFallback) {
+    return { text: cachedFallback, source: "hospital-knowledge" };
+  }
   return {
     text: `Maaf, Asisten AI belum dapat memproses pertanyaan saat ini. Untuk informasi layanan RS, silakan hubungi Pusat Informasi di **${HOSPITAL_ASSISTANT.callCenter}**. Untuk keadaan darurat, hubungi IGD **021-8065-9911** atau ambulans **119**.`,
     source: "fallback-system",
@@ -559,6 +569,7 @@ const server = http.createServer(async (req, res) => {
         const chatHistory = Array.isArray(payload.chatHistory)
           ? payload.chatHistory
           : [];
+        const forceAI = Boolean(payload.forceAI);
 
         if (!userQuery) {
           res.writeHead(400, { "Content-Type": "application/json" });
@@ -572,6 +583,7 @@ const server = http.createServer(async (req, res) => {
           chatHistory,
           payload.apiKey,
           Boolean(payload.voiceMode),
+           forceAI,
         );
 
         res.writeHead(200, { "Content-Type": "application/json" });

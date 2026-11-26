@@ -303,7 +303,7 @@ const QuoteCard = React.memo(function QuoteCard({ item, index, tone, roomy, mode
       data-quote-leaving={mode === "leaving" ? "" : undefined}
       data-index={mode === "current" ? index : undefined}
       aria-hidden={hidden || undefined}
-      {...({ inert: hidden } as any)}
+      {...({ inert: hidden ? "true" : undefined } as any)}
       className={cx(
         "relative col-start-1 row-start-1 m-0 flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card text-card-foreground",
         roomy ? "p-6" : "px-4 py-3.5",

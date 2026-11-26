@@ -50,7 +50,7 @@ import doctorImg from '../assets/doctors-duo.png';
 import { INITIAL_DOCTORS, INSURANCE_PARTNERS, HOSPITAL_METADATA } from '../data/hospitalData';
 
 interface LandingPageProps {
-  onLaunchAssistant: (initialPrompt?: string) => void;
+  onLaunchAssistant: (initialPrompt?: string, forceAI?: boolean) => void;
 }
 
 export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) => {
@@ -66,12 +66,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
     setAuthMode('login');
     setAuthOpen(true);
   };
-  const handleLaunchAssistant = (initialPrompt?: string) => {
+  const handleLaunchAssistant = (initialPrompt?: string, forceAI: boolean = true) => {
     if (!user) {
       openAuthForChat();
       return;
     }
-    onLaunchAssistant(initialPrompt);
+    onLaunchAssistant(initialPrompt, forceAI);
   };
 
   // State modal untuk fitur yang berstatus "Coming Soon"
@@ -1095,7 +1095,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
                         handleLaunchAssistant(
                           `Halo, saya ingin menanyakan ketersediaan dan reservasi kamar ${
                             calcRoomType === 'vvip' ? 'VVIP Aster Suite' : calcRoomType === 'aster' ? 'VIP Aster' : 'VIP Melati'
-                          } ranjang ${selectedBedId} untuk estimasi ${calcNights} malam inap.`
+                          } ranjang ${selectedBedId} untuk estimasi ${calcNights} malam inap. Tolong berikan jawaban yang jelas dan terstruktur (poin-poin) sesuai data ini.`
                         )
                       }
                       className="w-full py-3 px-4 rounded-xl bg-[#E11D48] hover:bg-[#BE123C] text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-sm transition-all active:scale-95"
@@ -1262,7 +1262,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
                     type="button"
                     onClick={() =>
                       handleLaunchAssistant(
-                        `Halo, saya ingin reservasi nomor antrean dokter ${doc.name} (${doc.specialty}) untuk jadwal hari ${scheduleDay} di ${doc.room}.`
+                        `Halo, saya ingin reservasi nomor antrean dokter ${doc.name} (${doc.specialty}) untuk jadwal hari ${scheduleDay} di ${doc.room}. Tolong berikan jawaban yang jelas dan terstruktur (poin-poin) sesuai data ini.`
                       )
                     }
                     className="w-full py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-[#E11D48] text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all active:scale-95"
@@ -1428,7 +1428,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
                       type="button"
                       onClick={() =>
                         handleLaunchAssistant(
-                          'Bagaimana alur dan syarat rujukan BPJS Kesehatan untuk berobat ke poliklinik spesialis RS Umbrella?'
+                          'Bagaimana alur dan syarat rujukan BPJS Kesehatan untuk berobat ke poliklinik spesialis RS Umbrella? Tolong berikan jawaban yang jelas dan terstruktur (poin-poin).'
                         )
                       }
                       className="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-[#E11D48] text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all active:scale-95"
@@ -1523,7 +1523,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
                         type="button"
                         onClick={() =>
                           handleLaunchAssistant(
-                            `Bagaimana alur klaim penjaminan non-tunai (cashless) untuk asuransi ${ins.name} di RS Umbrella?`
+                            `Bagaimana alur klaim penjaminan non-tunai (cashless) untuk asuransi ${ins.name} di RS Umbrella? Tolong berikan jawaban yang jelas dan terstruktur (poin-poin).`
                           )
                         }
                         className="w-full mt-2 py-2 px-3 rounded-xl bg-slate-100 hover:bg-rose-50 hover:text-[#E11D48] text-slate-800 font-bold text-xs border border-slate-200 flex items-center justify-center gap-2 transition-all"
@@ -1750,7 +1750,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
                         onClick={(e) => {
                           e.stopPropagation();
                           handleLaunchAssistant(
-                            `Saya ingin informasi rute, jadwal layanan, dan prosedur di ${item.name} (${selectedFloor === 4 ? 'Lantai 4/5' : 'Lantai ' + selectedFloor}).`
+                            `Saya ingin informasi rute, jadwal layanan, dan prosedur di ${item.name} (${selectedFloor === 4 ? 'Lantai 4/5' : 'Lantai ' + selectedFloor}). Tolong berikan jawaban yang jelas dan terstruktur (poin-poin).`
                           );
                         }}
                         className="text-xs font-bold text-[#E11D48] hover:text-[#BE123C] hover:underline inline-flex items-center gap-1"

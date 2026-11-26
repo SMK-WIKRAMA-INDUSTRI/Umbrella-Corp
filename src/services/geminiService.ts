@@ -70,6 +70,7 @@ export interface GeminiCallOptions {
   model?: string;
   systemContext?: string;
   voiceMode?: boolean;
+  forceAI?: boolean;
 }
 
 /**
@@ -85,6 +86,7 @@ export async function callOpenRouterLive({
   model = DEFAULT_OPENROUTER_MODEL,
   systemContext = DEFAULT_HOSPITAL_CONTEXT,
   voiceMode = false,
+  forceAI = false,
 }: GeminiCallOptions): Promise<string> {
   const trimmedQuery = userQuery.trim();
   if (!trimmedQuery) {
@@ -92,9 +94,12 @@ export async function callOpenRouterLive({
   }
 
   // Instant local knowledge cache (works even without backend/API key)
-  const localAnswer = checkInstantKnowledgeCache(trimmedQuery);
-  if (localAnswer) {
-    return localAnswer;
+  // Bypass cache when forceAI is true so the real AI can answer.
+  if (!forceAI) {
+    const localAnswer = checkInstantKnowledgeCache(trimmedQuery);
+    if (localAnswer) {
+      return localAnswer;
+    }
   }
   // 1. Coba hubungi Secure Backend Proxy (/api/chat)
   try {
@@ -110,6 +115,7 @@ export async function callOpenRouterLive({
       body: JSON.stringify({
         userQuery: trimmedQuery,
         voiceMode,
+        forceAI,
         chatHistory: chatHistory.slice(-6).map((msg) => ({
           role: msg.role === 'model' || msg.role === 'assistant' ? 'assistant' : 'user',
           text: msg.text,
@@ -165,7 +171,7 @@ export async function callOpenRouterLive({
               systemInstruction: {
                 parts: [{ text: directSystemContext }],
               },
-              generationConfig: { temperature: 0.3, maxOutputTokens: 1000 },
+              generationConfig: { temperature: 0.3, maxOutputTokens: 400 },
             }),
           }
         );
@@ -208,7 +214,7 @@ export async function callOpenRouterLive({
             })),
             { role: 'user', content: trimmedQuery },
           ],
-          max_tokens: 800,
+          max_tokens: 300,
           temperature: 0.3,
         }),
       });
@@ -225,6 +231,11 @@ export async function callOpenRouterLive({
     }
   }
 
+  // Fallback: if AI failed, try local knowledge cache so the user still gets useful info.
+  const cachedFallback = checkInstantKnowledgeCache(trimmedQuery);
+  if (cachedFallback) {
+    return cachedFallback;
+  }
   // Don't present generic hospital information as if it answered the user's question.
   return `⚠️ Maaf, layanan AI belum dapat memproses pertanyaan ini. Jawaban generik tidak ditampilkan agar tidak menyesatkan. Silakan coba lagi beberapa saat atau hubungi Call Center RS di **${hospitalAssistantPrompt.callCenter}**.`;
 }

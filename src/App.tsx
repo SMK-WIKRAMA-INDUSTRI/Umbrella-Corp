@@ -80,11 +80,12 @@ export const App: React.FC = () => {
   };
 
   // Kirim pertanyaan ke Gemini AI
-  const handleSendMessage = async (queryText: string): Promise<string> => {
+  const handleSendMessage = async (queryText: any, forceAI: boolean = false): Promise<string> => {
+    const text = typeof queryText === 'string' ? queryText : String(queryText ?? '');
     const timestamp = getCurrentWIB();
 
     // Deteksi intent reservasi kamar -> buka form (data masuk ke Supabase room_bookings)
-    const lower = queryText.toLowerCase();
+    const lower = text.toLowerCase();
     const isBookingIntent =
       /reservasi\s*kamar/.test(lower) ||
       (lower.includes('reservasi') && lower.includes('kamar')) ||
@@ -95,7 +96,7 @@ export const App: React.FC = () => {
       const userMessage: ChatItem = {
         id: `usr-${Date.now()}`,
         sender: 'user',
-        text: queryText,
+        text: text,
         timestamp,
       };
       const updatedMessages = [...messages, userMessage];
@@ -123,7 +124,7 @@ export const App: React.FC = () => {
     const userMessage: ChatItem = {
       id: `usr-${Date.now()}`,
       sender: 'user',
-      text: queryText,
+      text: text,
       timestamp,
     };
 
@@ -146,11 +147,12 @@ export const App: React.FC = () => {
 
       const combinedContext = systemContext + (uploadedDocumentText ? `\n\n[Dokumen Terlampir]\n${uploadedDocumentText}` : '');
       const aiText = await callGeminiLive({
-        userQuery: queryText,
+        userQuery: text,
         chatHistory: historyForAPI,
         apiKey: apiKey,
         model: selectedModel,
         systemContext: combinedContext,
+        forceAI,
       });
 
       const aiMessage: ChatItem = {
@@ -187,11 +189,11 @@ export const App: React.FC = () => {
   };
 
   // Buka Asisten AI dari Landing Page (dengan opsi kueri awal dari kartu kapabilitas)
-  const handleLaunchAssistantFromLanding = (initialPrompt?: string) => {
+  const handleLaunchAssistantFromLanding = (initialPrompt?: string, forceAI: boolean = true) => {
     setCurrentView('chatbot');
     if (initialPrompt) {
       setTimeout(() => {
-        handleSendMessage(initialPrompt);
+        handleSendMessage(initialPrompt, forceAI);
       }, 100);
     }
   };
@@ -254,3 +256,4 @@ export const App: React.FC = () => {
 };
 
 export default App;
+

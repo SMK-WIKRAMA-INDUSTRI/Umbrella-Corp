@@ -172,7 +172,6 @@ export const MedicalRecordsModal: React.FC<MedicalRecordsModalProps> = ({ isOpen
             {[
               { id: 'ringkasan', label: 'Ringkasan' },
               { id: 'riwayat', label: 'Riwayat Pemeriksaan' },
-              { id: 'lab', label: 'Hasil Lab' },
               { id: 'daftar', label: 'Daftar Poli' },
             ].map((t) => (
               <button
