@@ -86,7 +86,7 @@ export async function callOpenRouterLive({
   systemContext = DEFAULT_HOSPITAL_CONTEXT,
   voiceMode = false,
 }: GeminiCallOptions): Promise<string> {
-  const trimmedQuery = userQuery.trim();
+  const trimmedQuery = String(userQuery ?? '').trim();
   if (!trimmedQuery) {
     throw new Error('Pertanyaan tidak boleh kosong.');
   }

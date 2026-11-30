@@ -73,12 +73,13 @@ export async function fetchSessionMessages(sessionId: string): Promise<ChatItem[
 }
 
 export async function persistMessage(sessionId: string, msg: ChatItem): Promise<void> {
+  msg.text = String(msg.text ?? '') as any;
   if (isSupabaseConfigured && !isLocalSession(sessionId)) {
     const { error } = await supabase.from('chat_messages').upsert({
       id: msg.id,
       session_id: sessionId,
       sender: msg.sender,
-      text: msg.text,
+      text: String(msg.text ?? ''),
       timestamp: msg.timestamp,
       is_error: !!msg.isError,
     });
