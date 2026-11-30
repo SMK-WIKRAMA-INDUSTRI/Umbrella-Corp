@@ -7,8 +7,8 @@ const hospitalKnowledgeLines = hospitalAssistantPrompt.systemPrompt.slice(
   knowledgeStart + 1,
   knowledgeEnd,
 );
-const normalizeKnowledgeText = (text: string) =>
-  text
+const normalizeKnowledgeText = (text: any) =>
+  String(text ?? '')
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
@@ -86,7 +86,7 @@ export async function callOpenRouterLive({
   systemContext = DEFAULT_HOSPITAL_CONTEXT,
   voiceMode = false,
 }: GeminiCallOptions): Promise<string> {
-  const trimmedQuery = userQuery.trim();
+  const trimmedQuery = String(userQuery ?? '').trim();
   if (!trimmedQuery) {
     throw new Error('Pertanyaan tidak boleh kosong.');
   }
