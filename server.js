@@ -506,6 +506,12 @@ async function requestHandler(req, res) {
         uptime: process.uptime(),
         timestamp: new Date().toISOString(),
         service: "PT Umbrella Corp Healthcare API Gateway",
+        ai: {
+          deepgram: Boolean(DEEPGRAM_API_KEY),
+          openrouter: Boolean(OPENROUTER_API_KEY),
+          deepseek: Boolean(DEEPSEEK_API_KEY),
+          gemini: Boolean(GEMINI_API_KEY),
+        },
       }),
     );
     return;
