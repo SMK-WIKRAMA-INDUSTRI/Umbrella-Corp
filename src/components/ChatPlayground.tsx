@@ -500,6 +500,14 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
 
   const playAudioElement = (audio: HTMLAudioElement, revokeUrl?: string): Promise<boolean> => {
     return new Promise((resolve) => {
+      // Hentikan audio sebelumnya agar tidak terjadi suara ganda (double speak)
+      if (voiceAudioRef.current && voiceAudioRef.current !== audio) {
+        try {
+          voiceAudioRef.current.pause();
+        } catch (_) {}
+        voiceAudioRef.current = null;
+      }
+
       if (!voiceCallActiveRef.current) {
         if (revokeUrl) URL.revokeObjectURL(revokeUrl);
         resolve(false);
