@@ -57,7 +57,7 @@ export async function generateAIResponse(
   apiKey: string = ''
 ): Promise<ChatMessage> {
   const timestamp = getCurrentWIB();
-  const lower = userText.toLowerCase();
+  const lower = String(userText ?? '').toLowerCase();
 
   try {
     const formattedHistory = chatHistory

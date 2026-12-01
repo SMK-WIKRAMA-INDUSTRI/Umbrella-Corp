@@ -80,12 +80,11 @@ export const App: React.FC = () => {
   };
 
   // Kirim pertanyaan ke Gemini AI
-  const handleSendMessage = async (queryText: any, forceAI: boolean = false): Promise<string> => {
-    const text = typeof queryText === 'string' ? queryText : String(queryText ?? '');
+  const handleSendMessage = async (queryText: string): Promise<string> => {
     const timestamp = getCurrentWIB();
 
     // Deteksi intent reservasi kamar -> buka form (data masuk ke Supabase room_bookings)
-    const lower = queryText.toLowerCase();
+    const lower = String(queryText ?? '').toLowerCase();
     const isBookingIntent =
       /reservasi\s*kamar/.test(lower) ||
       (lower.includes('reservasi') && lower.includes('kamar')) ||
@@ -96,7 +95,7 @@ export const App: React.FC = () => {
       const userMessage: ChatItem = {
         id: `usr-${Date.now()}`,
         sender: 'user',
-        text: text,
+        text: queryText,
         timestamp,
       };
       const updatedMessages = [...messages, userMessage];
@@ -124,7 +123,7 @@ export const App: React.FC = () => {
     const userMessage: ChatItem = {
       id: `usr-${Date.now()}`,
       sender: 'user',
-      text: text,
+      text: queryText,
       timestamp,
     };
 
@@ -147,7 +146,7 @@ export const App: React.FC = () => {
 
       const combinedContext = systemContext + (uploadedDocumentText ? `\n\n[Dokumen Terlampir]\n${uploadedDocumentText}` : '');
       const aiText = await callGeminiLive({
-        userQuery: text,
+        userQuery: queryText,
         chatHistory: historyForAPI,
         apiKey: apiKey,
         model: selectedModel,

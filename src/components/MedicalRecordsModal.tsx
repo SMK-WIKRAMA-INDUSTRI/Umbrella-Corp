@@ -14,6 +14,7 @@ interface MedicalRecordRow {
   patient_name: string | null;
   patient_username: string | null;
   visit_date: string;
+  created_at?: string;
   doctor: string | null;
   diagnosis: string | null;
   lab: string | null;
@@ -68,8 +69,9 @@ export const MedicalRecordsModal: React.FC<MedicalRecordsModalProps> = ({ isOpen
 
       const { data, error: dbError } = await supabase
         .from('medical_records')
-        .select('id, record_no, patient_name, patient_username, visit_date, doctor, diagnosis, lab, status')
-        .order('visit_date', { ascending: false });
+        .select('id, record_no, patient_name, patient_username, visit_date, created_at, doctor, diagnosis, lab, status')
+        .order('visit_date', { ascending: false })
+        .order('created_at', { ascending: false });
 
       if (dbError) throw dbError;
 

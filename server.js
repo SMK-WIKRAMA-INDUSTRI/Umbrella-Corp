@@ -10,8 +10,10 @@ import https from "node:https";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
 import { normalizeForIndonesianTTS } from "./normalizeForIndonesianTTS.js";
-import hospitalAssistantData from "./src/data/hospitalAssistantPrompt.json" with { type: "json" };
+const require = createRequire(import.meta.url);
+const hospitalAssistantData = require("./src/data/hospitalAssistantPrompt.json");
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -514,6 +516,12 @@ async function requestHandler(req, res) {
         uptime: process.uptime(),
         timestamp: new Date().toISOString(),
         service: "PT Umbrella Corp Healthcare API Gateway",
+        ai: {
+          deepgram: Boolean(DEEPGRAM_API_KEY),
+          openrouter: Boolean(OPENROUTER_API_KEY),
+          deepseek: Boolean(DEEPSEEK_API_KEY),
+          gemini: Boolean(GEMINI_API_KEY),
+        },
       }),
     );
     return;
@@ -969,8 +977,12 @@ async function requestHandler(req, res) {
 // Default export for Vercel serverless functions
 export default requestHandler;
 
-// Local/standalone server mode
-if (!process.env.VERCEL) {
+// Local/standalone server mode (only when run directly, not when imported by Vercel functions)
+const isDirectRun =
+  process.argv[1] &&
+  path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
+
+if (!process.env.VERCEL && isDirectRun) {
   const server = http.createServer(requestHandler);
   server.listen(PORT, () => {
     console.log(`\n=================================================`);
