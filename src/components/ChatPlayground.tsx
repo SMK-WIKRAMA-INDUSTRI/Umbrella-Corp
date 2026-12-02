@@ -8,19 +8,11 @@ import {
   PhoneCall,
   ShieldAlert,
   ChevronRight,
-  Bed,
-  Stethoscope,
-  FileText,
-  Ambulance,
   RotateCcw,
   Volume2,
   VolumeX,
-  Phone,
-  HeartPulse,
-  ShieldCheck,
   Send,
   X,
-  Activity,
   User,
   ZoomIn,
   ZoomOut,
@@ -38,11 +30,7 @@ import {
   synthesizeSpeechResponse,
   SmartSTTController,
 } from '../services/speechService';
-import {
-  callGeminiLive,
-  DEFAULT_GEMINI_MODEL,
-  DEFAULT_HOSPITAL_CONTEXT,
-} from '../services/geminiService';
+import { callOpenRouter } from '../services/openRouterService';
 
 export interface ChatItem {
   id: string;
@@ -57,166 +45,17 @@ interface ChatPlaygroundProps {
   isLoading: boolean;
   onSendMessage: (query: string) => Promise<string>;
   onClearChat: () => void;
+  context?: string;
   uploadedFileName?: string | null;
   onFileUpload?: (file: File, extractedText?: string) => void;
 }
-
-interface QuickMenuCard {
-  badge: string;
-  title: string;
-  subtitle: string;
-  query: string;
-  category: 'bed' | 'doctor' | 'insurance' | 'lab';
-}
-
-const getQuickMenuCards = (userText: string, aiText: string): QuickMenuCard[] => {
-  const combined = `${userText} ${aiText}`.toLowerCase();
-
-  // Jangan tampilkan kartu kamar saat pengguna meminta booking/reservasi
-  if (/\b(booking|reservasi|pesan kamar|pendaftaran rawat inap)\b/.test(combined)) {
-    return [];
-  }
-
-  if (/\b(kamar|rawat inap|bed|ranjang|paviliun|vvip|vip|kelas\s*[123]|icu|nicu|isolasi)\b/.test(combined)) {
-    return [
-      {
-        badge: 'VVIP • Aster Lt. 5',
-        title: 'Kamar VVIP',
-        subtitle: 'Tercatat 2 tersedia • Rp 2.850.000/mlm',
-        query: 'Jelaskan detail fasilitas, tarif, dan jam besuk kamar VVIP Paviliun Aster.',
-        category: 'bed',
-      },
-      {
-        badge: 'VIP • Aster & Melati',
-        title: 'Kamar VIP',
-        subtitle: 'Tercatat 6 tersedia • Rp 1.650.000/mlm',
-        query: 'Jelaskan detail fasilitas, ketersediaan, dan tarif kamar VIP Paviliun Aster & Melati.',
-        category: 'bed',
-      },
-      {
-        badge: 'Kelas 1, 2 & 3',
-        title: 'Kamar Kelas & BPJS',
-        subtitle: 'Paviliun Cempaka • Mulai Rp 350.000/mlm',
-        query: 'Bandingkan fasilitas, tarif, dan cakupan BPJS untuk kamar Kelas 1, Kelas 2, dan Kelas 3.',
-        category: 'bed',
-      },
-      {
-        badge: 'Unit Khusus 24 Jam',
-        title: 'ICU, NICU & Isolasi',
-        subtitle: 'Perawatan intensif & tekanan negatif',
-        query: 'Bagaimana informasi tarif, fasilitas, dan aturan kunjungan ruang ICU, NICU, dan Isolasi?',
-        category: 'bed',
-      },
-    ];
-  }
-
-  if (/\b(dokter|spesialis|poli|poliklinik|jadwal praktik)\b/.test(combined)) {
-    return [
-      {
-        badge: 'Poli Anak',
-        title: 'dr. Rina Puspita, Sp.A(K)',
-        subtitle: 'Sen, Sel, Kam, Sab • 15:00-19:30 WIB',
-        query: 'Tampilkan detail jadwal, lokasi ruang, dan penjaminan dr. Rina Puspita, Sp.A(K).',
-        category: 'doctor',
-      },
-      {
-        badge: 'Penyakit Dalam',
-        title: 'dr. Budi Santoso, Sp.PD',
-        subtitle: 'Sen, Rab, Jum • 09:00-13:00 WIB',
-        query: 'Tampilkan detail jadwal, lokasi ruang, dan fokus layanan dr. Budi Santoso, Sp.PD.',
-        category: 'doctor',
-      },
-      {
-        badge: 'Kardiologi / Jantung',
-        title: 'dr. Ratna Dewi & dr. Andi',
-        subtitle: 'Pusat Kardiovaskular Terpadu',
-        query: 'Bagaimana jadwal dr. Ratna Dewi Sp.JP dan status praktik dr. Andi Kurniawan?',
-        category: 'doctor',
-      },
-      {
-        badge: 'Obgyn & Bedah',
-        title: 'dr. Farhan & dr. Hendra',
-        subtitle: 'Kandungan & Bedah Digestif',
-        query: 'Tampilkan jadwal praktik dr. Farhan Malik Sp.OG dan dr. Hendra Wijaya Sp.B.',
-        category: 'doctor',
-      },
-      {
-        badge: 'Saraf & Kulit',
-        title: 'dr. Jessica & dr. Nadia',
-        subtitle: 'Neurologi & Dermatologi',
-        query: 'Tampilkan jadwal praktik dr. Jessica Vanesha Sp.S dan dr. Nadia Saraswati Sp.KK.',
-        category: 'doctor',
-      },
-    ];
-  }
-
-  if (/\b(bpjs|asuransi|rujukan|cashless|penjamin|klaim)\b/.test(combined)) {
-    return [
-      {
-        badge: 'BPJS Rawat Jalan',
-        title: 'Syarat Rujukan Faskes 1',
-        subtitle: 'Surat rujukan online & masa berlaku 90 hari',
-        query: 'Apa saja syarat berkas dan alur rujukan BPJS Kesehatan untuk rawat jalan?',
-        category: 'insurance',
-      },
-      {
-        badge: '12 Rekanan',
-        title: 'Asuransi Swasta Cashless',
-        subtitle: 'Prudential, AdMedika, Allianz, AXA/Mandiri, dll',
-        query: 'Sebutkan daftar lengkap perusahaan asuransi rekanan cashless RS Umbrella.',
-        category: 'insurance',
-      },
-      {
-        badge: 'IGD 24 Jam',
-        title: 'IGD Tanpa Surat Rujukan',
-        subtitle: 'Ketentuan pasien darurat BPJS',
-        query: 'Bagaimana ketentuan pasien gawat darurat BPJS yang langsung ke IGD tanpa rujukan?',
-        category: 'insurance',
-      },
-    ];
-  }
-
-  if (/\b(lab|laboratorium|radiologi|rontgen|usg|ct-?scan|darah|lipid|hba1c)\b/.test(combined)) {
-    return [
-      {
-        badge: 'Laboratorium',
-        title: 'Darah Lengkap & Lipid',
-        subtitle: 'Mulai Rp 145.000 • Cek syarat puasa',
-        query: 'Berapa tarif, persiapan puasa, dan estimasi hasil tes Darah Lengkap dan Profil Lipid?',
-        category: 'lab',
-      },
-      {
-        badge: 'Diabetes Check',
-        title: 'HbA1c & Glukosa Puasa',
-        subtitle: 'Rp 280.000 • Estimasi 2 jam',
-        query: 'Berapa tarif, syarat puasa, dan cakupan BPJS untuk pemeriksaan HbA1c dan Glukosa?',
-        category: 'lab',
-      },
-      {
-        badge: 'Radiologi',
-        title: 'Rontgen & USG 4D',
-        subtitle: 'Thorax Rp 220.000 • USG 4D Rp 750.000',
-        query: 'Berapa tarif dan persiapan Rontgen Thorax serta USG Kandungan 4D?',
-        category: 'lab',
-      },
-      {
-        badge: 'Imaging 128 Slices',
-        title: 'CT-Scan Kepala',
-        subtitle: 'Rp 1.450.000 • Non-kontras 5-10 menit',
-        query: 'Berapa biaya, durasi pemeriksaan, dan cakupan BPJS untuk CT-Scan Kepala?',
-        category: 'lab',
-      },
-    ];
-  }
-
-  return [];
-};
 
 export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
   messages,
   isLoading,
   onSendMessage,
   onClearChat,
+  context = '',
   uploadedFileName,
   onFileUpload,
 }) => {
@@ -406,7 +245,7 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
     return chunks;
   };
 
-  const AGENT_NAME = 'Fitri';
+  const AGENT_NAME = 'Asisten layanan pelanggan AI Umbrella';
   const INSTANT_CHECKING_LINE = 'Oke, baik Bapak atau Ibu, akan kami periksa dahulu ya.';
   const CHECKING_LINES = [INSTANT_CHECKING_LINE];
   const STILL_CHECKING_LINE = 'Mohon ditunggu sebentar lagi ya, masih kami periksa.';
@@ -434,7 +273,7 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
     else if (hour >= 11 && hour < 15) time = 'siang';
     else if (hour >= 15 && hour < 18) time = 'sore';
 
-    return `Halo, selamat ${time}! Dengan ${AGENT_NAME} dari customer service RS Umbrella. Ada yang bisa saya bantu?`;
+    return `Halo, selamat ${time}! Dengan ${AGENT_NAME}. Ada yang bisa saya bantu?`;
   };
 
   const preloadLines = async () => {
@@ -623,7 +462,7 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
       } catch (dgErr) {
         if (!voiceCallActiveRef.current || callTurnIdRef.current !== myTurnId) return false;
         console.warn('Deepgram TTS gagal:', dgErr);
-        setVoiceCallError('Suara Fitri gagal dimuat. Coba lagi.');
+        setVoiceCallError('Suara asisten gagal dimuat. Coba lagi.');
         setVoiceCallPhase('error');
         return false;
       }
@@ -651,11 +490,10 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
     setVoiceCallError(null);
     setVoiceCallPhase('thinking');
 
-    const replyPromise = callGeminiLive({
+    const replyPromise = callOpenRouter({
       userQuery: transcript,
       chatHistory: voiceHistoryRef.current,
-      model: DEFAULT_GEMINI_MODEL,
-      systemContext: DEFAULT_HOSPITAL_CONTEXT,
+      context,
       voiceMode: true,
     });
 
@@ -1015,42 +853,41 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
   // 4 Topik Pertanyaan Populer Unggulan (Kompak, Elegan & Pas di Layar)
   const featuredQuestions = [
     {
-      badge: 'Rawat Inap VIP',
-      title: 'Ketersediaan Kamar VIP',
-      desc: 'Cek sisa ranjang Paviliun Aster, Melati & tarif kamar',
-      query: 'Berapa ketersediaan kamar rawat inap VIP Paviliun Aster dan Melati saat ini beserta tarifnya?',
-      icon: Bed,
+      badge: 'Informasi Rumah Sakit',
+      title: 'Kamar Rawat Inap',
+      desc: 'Tanyakan informasi kamar yang ingin diketahui',
+      query: 'Apa informasi umum yang dapat diperoleh tentang kamar rawat inap?',
+      icon: Info,
     },
     {
-      badge: 'Poliklinik Spesialis',
-      title: 'Jadwal Dokter Spesialis',
-      desc: 'Cek jam praktik dokter spesialis anak, internis & jantung hari ini',
-      query: 'Bagaimana jadwal praktik dokter spesialis anak dan penyakit dalam hari ini?',
-      icon: Stethoscope,
+      badge: 'Jadwal',
+      title: 'Jadwal Dokter',
+      desc: 'Tanyakan jadwal dokter atau poliklinik',
+      query: 'Di mana saya bisa memperoleh informasi jadwal dokter?',
+      icon: Info,
     },
     {
-      badge: 'BPJS & Asuransi',
-      title: 'Alur Rujukan BPJS & Bebas IGD',
-      desc: 'Syarat rujukan faskes 1 & penanganan darurat langsung di IGD',
-      query: 'Apakah pasien gawat darurat memerlukan surat rujukan dari faskes 1 untuk berobat?',
-      icon: FileText,
+      badge: 'Administrasi',
+      title: 'BPJS & Asuransi',
+      desc: 'Tanyakan informasi administrasi dan penjamin',
+      query: 'Di mana saya bisa memperoleh informasi administrasi BPJS dan asuransi?',
+      icon: Info,
     },
     {
-      badge: 'Kedaruratan Medis',
-      title: 'Hotline IGD & Ambulans 119',
-      desc: 'Nomor ambulans siaga 119 & hotline triase IGD darurat 24 jam',
-      query: 'Bagaimana nomor ambulans darurat dan prosedur triase IGD 24 jam RS Umbrella?',
-      icon: Ambulance,
+      badge: 'Keselamatan',
+      title: 'Bantuan Darurat',
+      desc: 'Tanyakan langkah umum saat keadaan darurat',
+      query: 'Apa langkah umum yang perlu dilakukan saat terjadi keadaan darurat?',
+      icon: ShieldAlert,
     },
   ];
 
   // Saran Pertanyaan Cepat Mengambang di Atas Input (Bersih, merah-putih-hitam tanpa warna lain)
   const quickSuggestions = [
-    { label: 'Biaya Kamar VIP', query: 'Berapa tarif kamar VIP Paviliun Aster & Melati per malam?' },
-    { label: 'Dokter Anak Hari Ini', query: 'Apakah poli spesialis anak buka hari ini dan jam berapa?' },
-    { label: 'Syarat Pasien BPJS', query: 'Apa saja syarat berkas rujukan untuk berobat BPJS?' },
-    { label: 'Panggil Ambulans 119', query: 'Bagaimana alur darurat memanggil ambulans RS Umbrella?' },
-    { label: 'Jam Kunjung Pasien', query: 'Jam berapa jam besuk atau kunjungan rawat inap pasien?' },
+    { label: 'Informasi Kamar', query: 'Di mana saya bisa memperoleh informasi kamar rawat inap?' },
+    { label: 'Jadwal Dokter', query: 'Di mana saya bisa memperoleh informasi jadwal dokter?' },
+    { label: 'BPJS & Asuransi', query: 'Di mana saya bisa memperoleh informasi BPJS dan asuransi?' },
+    { label: 'Layanan Darurat', query: 'Apa langkah umum yang perlu dilakukan saat keadaan darurat?' },
   ];
 
   // Helper format teks dengan highlight medis cerdas & nomor telepon interaktif
@@ -1085,17 +922,6 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
       const formattedParts = parts.map((part, partIdx) => {
         if (part.startsWith('**') && part.endsWith('**')) {
           const content = part.slice(2, -2);
-          // Highlight jika nomor darurat
-          if (content.includes('021-8065-9911') || content.includes('119') || content.includes('8065-0000')) {
-            return (
-              <span
-                key={partIdx}
-                className="font-bold text-[#E11D48] bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200 inline-block"
-              >
-                {content}
-              </span>
-            );
-          }
           return (
             <strong key={partIdx} className="font-bold text-slate-900">
               {content}
@@ -1108,19 +934,6 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
             <em key={partIdx} className="italic text-slate-700">
               {part.slice(1, -1)}
             </em>
-          );
-        }
-
-        // Cek jika ada nomor telepon di teks biasa
-        if (part.includes('021-8065-9911')) {
-          return (
-            <a
-              key={partIdx}
-              href="tel:02180659911"
-              className="text-[#E11D48] font-bold underline decoration-rose-300 hover:decoration-[#E11D48]"
-            >
-              (021) 8065-9911
-            </a>
           );
         }
 
@@ -1185,37 +998,24 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
             <div className="my-auto py-3 sm:py-4 flex flex-col items-center text-center select-none w-full max-w-2xl mx-auto">
 
               {/* Logo RS Umbrella */}
-              <div className="mb-3.5 sm:mb-4 w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-[#E11D48] flex items-center justify-center text-white">
-                <UmbrellaLogo size={24} />
+              <div className="mb-3 sm:mb-4 w-12 h-12 rounded-2xl bg-[#E11D48] flex items-center justify-center text-white shadow-sm ring-4 ring-rose-50">
+                <UmbrellaLogo size={26} />
               </div>
 
               {/* Judul & Pengantar */}
-              <div className="space-y-2 px-2">
-                <p className="text-xs font-medium text-slate-500">
-                  Layanan Informasi Pasien 24 Jam
-                </p>
+              <div className="space-y-2.5 px-2">
+                <div className="inline-flex items-center gap-2 rounded-full border border-[#E2E8F0] bg-white px-3 py-1 text-[11px] font-semibold text-slate-600">
+                  <UmbrellaLogo size={13} />
+                  <span>Umbrella Customer AI</span>
+                  <span aria-hidden="true" className="h-1 w-1 rounded-full bg-[#E11D48]" />
+                  <span className="font-normal text-slate-500">Asisten virtual</span>
+                </div>
                 <h1 className="text-xl sm:text-[26px] font-semibold text-[#0F172A] tracking-tight leading-snug">
                   Ada yang bisa kami bantu hari ini?
                 </h1>
-                <p className="text-[13px] sm:text-sm text-slate-600 max-w-lg mx-auto font-normal leading-relaxed">
-                  Tanyakan jadwal dokter spesialis, kamar rawat inap, ketentuan rujukan BPJS, atau layanan IGD RS Umbrella.
+                <p className="text-[13.5px] sm:text-sm text-slate-600 max-w-lg mx-auto font-normal leading-relaxed">
+                  Mulai dengan pertanyaan umum tentang layanan rumah sakit, kamar rawat inap, administrasi, atau langkah saat darurat.
                 </p>
-              </div>
-
-              {/* Ringkasan Kapasitas Tercatat */}
-              <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs text-slate-600">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-[#E2E8F0]">
-                  <Bed className="w-3.5 h-3.5 text-slate-500" strokeWidth={1.75} />
-                  <span>VIP Aster 4 bed • Melati 2 bed</span>
-                </span>
-                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-[#E2E8F0]">
-                  <Stethoscope className="w-3.5 h-3.5 text-slate-500" strokeWidth={1.75} />
-                  <span>Poliklinik Senin–Sabtu</span>
-                </span>
-                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-[#E2E8F0]">
-                  <Ambulance className="w-3.5 h-3.5 text-slate-500" strokeWidth={1.75} />
-                  <span>IGD 24 Jam • Ambulans 119</span>
-                </span>
               </div>
 
               {/* Grid 4 Kartu Pertanyaan Populer */}
@@ -1226,7 +1026,7 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
                     <button
                       key={idx}
                       onClick={() => onSendMessage(item.query)}
-                      className="group p-3.5 rounded-xl bg-white border border-[#E2E8F0] hover:border-[#E11D48] hover:bg-slate-50/70 transition-colors flex items-center justify-between gap-3 text-left"
+                      className="group min-h-[72px] p-3.5 rounded-xl bg-white border border-[#E2E8F0] hover:border-[#E11D48] hover:bg-slate-50/70 transition-colors flex items-center justify-between gap-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E11D48] focus-visible:ring-offset-2"
                     >
                       <div className="flex items-center space-x-3 min-w-0">
                         <div className="w-9 h-9 rounded-lg bg-slate-100 text-slate-600 group-hover:bg-rose-50 group-hover:text-[#E11D48] flex items-center justify-center flex-shrink-0 transition-colors">
@@ -1250,11 +1050,11 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
                 })}
               </div>
 
-              {/* Himbauan Medis Singkat */}
+              {/* Informasi Keselamatan */}
               <div className="mt-4 flex items-center justify-center space-x-1.5 text-xs text-slate-500 max-w-xl text-center px-2">
                 <ShieldAlert className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" strokeWidth={1.75} />
                 <span>
-                  Informasi operasional aplikasi. Keadaan darurat segera ke IGD RS Umbrella atau hubungi 119.
+                  Untuk kondisi darurat, segera hubungi layanan darurat setempat.
                 </span>
               </div>
 
@@ -1281,7 +1081,7 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
                           <User className="w-4 h-4 text-slate-600" />
                         </div>
                       </div>
-                      <span className="text-[10.5px] text-slate-400 mt-1 mr-9 px-1">
+                      <span className="text-[11px] text-slate-500 mt-1 mr-9 px-1 tabular-nums">
                         {m.timestamp}
                       </span>
                     </div>
@@ -1290,14 +1090,6 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
 
                 // PESAN DARI AI ASSISTANT (UMBRELLA HEALTHCARE)
                 const isSpeaking = speakingId === m.id;
-                const prevUserMsg = idx > 0 && messages[idx - 1]?.sender === 'user' ? messages[idx - 1].text : '';
-                const quickCards = !m.isError ? getQuickMenuCards(prevUserMsg, m.text) : [];
-                const containsEmergency =
-                  m.text.includes('021-8065-9911') ||
-                  m.text.toLowerCase().includes('gawat darurat') ||
-                  m.text.toLowerCase().includes('ambulans 119') ||
-                  m.text.toLowerCase().includes('triase merah');
-
                 return (
                   <div key={m.id} className="flex items-start space-x-3 text-left group">
                     {/* Avatar RS Umbrella */}
@@ -1314,17 +1106,18 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
                           <span className="font-semibold text-xs sm:text-sm text-[#0F172A] truncate">
                             Umbrella AI Assistant
                           </span>
-                          <span className="text-[11px] text-slate-400 tabular-nums whitespace-nowrap shrink-0">{m.timestamp}</span>
+                          <span className="text-[11px] text-slate-500 tabular-nums whitespace-nowrap shrink-0">{m.timestamp}</span>
                         </div>
 
                         {/* Tombol Suara (Text-to-Speech) */}
                         <button
                           onClick={() => handleToggleSpeak(m.id, m.text)}
-                          className={`inline-flex items-center space-x-1 text-xs px-2.5 py-1.5 sm:py-1 rounded-lg border transition-colors whitespace-nowrap shrink-0 ${isSpeaking
+                          className={`inline-flex min-h-[36px] sm:min-h-[32px] items-center space-x-1 text-xs px-2.5 py-1.5 rounded-lg border transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E11D48] focus-visible:ring-offset-2 ${isSpeaking
                             ? 'bg-rose-50 text-[#BE123C] border-rose-200 font-medium'
                             : 'bg-white text-slate-500 border-[#E2E8F0] hover:text-[#0F172A] hover:border-slate-300'
                             }`}
                           title={isSpeaking ? 'Hentikan suara narasi' : 'Dengarkan jawaban ini dibacakan'}
+                          aria-label={isSpeaking ? 'Hentikan suara narasi' : 'Dengarkan jawaban ini dibacakan'}
                         >
                           {isSpeaking ? (
                             <>
@@ -1352,76 +1145,6 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
                         {renderFormattedText(m.text)}
                       </div>
 
-                      {/* Menu Cepat Berbentuk Card Interaktif di Bawah Jawaban */}
-                      {quickCards.length > 0 && (
-                        <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                          {quickCards.map((card, cardIdx) => {
-                            const CardIcon =
-                              card.category === 'bed'
-                                ? Bed
-                                : card.category === 'doctor'
-                                  ? Stethoscope
-                                  : card.category === 'insurance'
-                                    ? ShieldCheck
-                                    : Activity;
-                            return (
-                              <button
-                                key={cardIdx}
-                                type="button"
-                                disabled={isLoading}
-                                onClick={() => void onSendMessage(card.query)}
-                                className="group p-3 rounded-xl bg-white border border-[#E2E8F0] hover:border-[#E11D48] hover:bg-slate-50/70 transition-colors flex items-center justify-between gap-3 text-left disabled:opacity-50"
-                              >
-                                <div className="flex items-center space-x-3 min-w-0">
-                                  <div className="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 group-hover:bg-rose-50 group-hover:text-[#E11D48] flex items-center justify-center flex-shrink-0 transition-colors">
-                                    <CardIcon className="w-4 h-4" strokeWidth={1.75} />
-                                  </div>
-                                  <div className="min-w-0">
-                                    <div className="text-[11px] font-medium text-[#E11D48] leading-tight mb-0.5 truncate">
-                                      {card.badge}
-                                    </div>
-                                    <div className="font-semibold text-xs text-[#0F172A] truncate">
-                                      {card.title}
-                                    </div>
-                                    <div className="text-[11px] text-slate-500 truncate">
-                                      {card.subtitle}
-                                    </div>
-                                  </div>
-                                </div>
-                                <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-[#E11D48] flex-shrink-0 transition-colors" />
-                              </button>
-                            );
-                          })}
-                        </div>
-                      )}
-
-                      {/* Kotak Aksi Kedaruratan Otomatis Jika Terdeteksi Kasus Darurat / IGD */}
-                      {containsEmergency && (
-                        <div className="mt-2.5 p-3 sm:p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5 shadow-2xs animate-fade-in">
-                          <div className="flex items-center space-x-2">
-                            <Ambulance className="w-4 h-4 text-[#E11D48] flex-shrink-0" />
-                            <span className="text-slate-800 font-medium">
-                              <strong>Kondisi Gawat Darurat?</strong> Jangan tunda, segera hubungi tim triase siaga 24 jam.
-                            </span>
-                          </div>
-                          <div className="flex items-center space-x-2 flex-shrink-0 w-full sm:w-auto">
-                            <a
-                              href="tel:02180659911"
-                              className="flex-1 sm:flex-none px-3 py-1.5 rounded-lg bg-[#E11D48] hover:bg-[#BE123C] text-white font-bold text-xs flex items-center justify-center space-x-1 transition-all active:scale-95 shadow-xs"
-                            >
-                              <PhoneCall className="w-3.5 h-3.5" />
-                              <span>Hotline IGD</span>
-                            </a>
-                            <a
-                              href="tel:119"
-                              className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs flex items-center justify-center space-x-1 transition-all active:scale-95 shadow-xs"
-                            >
-                              <span>Ambulans 119</span>
-                            </a>
-                          </div>
-                        </div>
-                      )}
-
                       {/* Action Bar Bawah Pesan AI */}
                       {!m.isError && (
                         <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 px-1">
@@ -1429,8 +1152,9 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
                             {/* Tombol Salin */}
                             <button
                               onClick={() => handleCopyText(m.id, m.text)}
-                              className="hover:text-slate-700 transition-colors inline-flex items-center space-x-1 font-medium"
+                              className="min-h-[36px] hover:text-slate-700 transition-colors inline-flex items-center space-x-1 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E11D48] focus-visible:rounded"
                               title="Salin jawaban ini ke clipboard"
+                              aria-label="Salin jawaban ini ke clipboard"
                             >
                               {copiedId === m.id ? (
                                 <>
@@ -1450,32 +1174,27 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
                               <span className="text-slate-400 mr-1">Bermanfaat?</span>
                               <button
                                 onClick={() => handleRate(m.id, 'up')}
-                                className={`p-1 rounded-md hover:bg-slate-100 transition-colors ${ratedMap[m.id] === 'up' ? 'text-[#E11D48] font-bold bg-rose-50' : 'text-slate-400'
+                                className={`min-h-9 min-w-9 p-2 rounded-md hover:bg-slate-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E11D48] ${ratedMap[m.id] === 'up' ? 'text-[#E11D48] font-bold bg-rose-50' : 'text-slate-400'
                                   }`}
                                 title="Jawaban sangat membantu"
+                                aria-label="Jawaban sangat membantu"
+                                aria-pressed={ratedMap[m.id] === 'up'}
                               >
-                                <ThumbsUp className="w-3 h-3" />
+                                <ThumbsUp className="w-3.5 h-3.5" />
                               </button>
                               <button
                                 onClick={() => handleRate(m.id, 'down')}
-                                className={`p-1 rounded-md hover:bg-slate-100 transition-colors ${ratedMap[m.id] === 'down' ? 'text-rose-600 font-bold bg-rose-50' : 'text-slate-400'
+                                className={`min-h-9 min-w-9 p-2 rounded-md hover:bg-slate-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E11D48] ${ratedMap[m.id] === 'down' ? 'text-rose-600 font-bold bg-rose-50' : 'text-slate-400'
                                   }`}
                                 title="Jawaban kurang membantu"
+                                aria-label="Jawaban kurang membantu"
+                                aria-pressed={ratedMap[m.id] === 'down'}
                               >
-                                <ThumbsDown className="w-3 h-3" />
+                                <ThumbsDown className="w-3.5 h-3.5" />
                               </button>
                             </div>
                           </div>
 
-                          {/* Info Kontak Staf Medis Manusia */}
-                          <a
-                            href="tel:02180650000"
-                            className="hover:text-[#E11D48] transition-colors inline-flex items-center space-x-1 font-semibold text-slate-500"
-                            title="Bicara dengan petugas rumah sakit"
-                          >
-                            <Phone className="w-3 h-3 text-slate-400" />
-                            <span>Bantuan Staf: (021) 8065-0000</span>
-                          </a>
                         </div>
                       )}
 
@@ -1495,7 +1214,7 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
                   <div className="flex-1">
                     <div className="flex items-center space-x-2 pb-1.5 px-0.5">
                       <span className="font-bold text-xs text-[#0F172A]">Umbrella AI Assistant</span>
-                      <span className="text-[10.5px] font-medium text-slate-400">Sedang memproses...</span>
+                      <span className="text-[10.5px] font-medium text-slate-400">Umbrella sedang menyiapkan jawaban...</span>
                     </div>
                     <div className="inline-flex items-center space-x-3 bg-white px-4 py-3 rounded-2xl rounded-tl-xs border border-[#E2E8F0] shadow-sm">
                       <div className="flex items-center space-x-1.5">
@@ -1504,7 +1223,7 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
                         <span className="w-2.5 h-2.5 rounded-full bg-[#E11D48] typing-dot-3"></span>
                       </div>
                       <span className="text-xs sm:text-sm text-slate-600 font-medium">
-                        Mencari data jadwal dokter &amp; fasilitas medis terpadu...
+                        Asisten Umbrella sedang merangkai jawaban untuk Anda...
                       </span>
                     </div>
                   </div>
@@ -1534,8 +1253,9 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
                 setIsVoiceCallDialogOpen(true);
               }}
               disabled={isLoading || isListening || isTranscribing || isVoiceCallActive}
-              className="flex-shrink-0 inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs font-semibold whitespace-nowrap transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-              title="Mulai percakapan suara dengan Dewi"
+              className="flex-shrink-0 inline-flex min-h-10 items-center space-x-1.5 px-3 py-2 rounded-lg bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs font-semibold whitespace-nowrap transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E11D48] focus-visible:ring-offset-2"
+              title="Mulai percakapan suara dengan asisten AI"
+              aria-label="Mulai percakapan suara dengan asisten AI"
             >
               <PhoneCall className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
               <span>Telepon CS</span>
@@ -1544,8 +1264,9 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
               <button
                 type="button"
                 onClick={onClearChat}
-                className="flex-shrink-0 inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-[#E2E8F0] text-xs font-semibold whitespace-nowrap transition-colors"
+                className="flex-shrink-0 inline-flex min-h-10 items-center space-x-1.5 px-3 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-[#E2E8F0] text-xs font-semibold whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E11D48]"
                 title="Bersihkan percakapan dan mulai topik baru"
+                aria-label="Reset percakapan"
               >
                 <RotateCcw className="w-3.5 h-3.5 text-slate-500 shrink-0" strokeWidth={1.75} />
                 <span>Reset Chat</span>
@@ -1560,11 +1281,25 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
                 type="button"
                 disabled={isLoading}
                 onClick={() => onSendMessage(chip.query)}
-                className="flex-shrink-0 px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 border border-[#E2E8F0] text-xs font-semibold whitespace-nowrap transition-colors disabled:opacity-50"
+                className="flex-shrink-0 min-h-10 px-3 py-2 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 border border-[#E2E8F0] text-xs font-semibold whitespace-nowrap transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E11D48]"
               >
                 {chip.label}
               </button>
             ))}
+            <button
+              type="button"
+              onClick={() => setSeniorMode((current) => !current)}
+              aria-pressed={seniorMode}
+              className={`ml-auto flex-shrink-0 min-h-10 inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-semibold whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E11D48] ${
+                seniorMode
+                  ? 'border-[#BE123C] bg-rose-50 text-[#BE123C]'
+                  : 'border-[#E2E8F0] bg-white text-slate-600 hover:bg-slate-50'
+              }`}
+              title={seniorMode ? 'Kecilkan ukuran teks' : 'Perbesar ukuran teks'}
+            >
+              {seniorMode ? <ZoomOut className="h-4 w-4" /> : <ZoomIn className="h-4 w-4" />}
+              <span className="hidden sm:inline">Teks {seniorMode ? 'besar' : 'normal'}</span>
+            </button>
           </div>
 
           {/* Status Banner STT (Perekaman & Transkripsi) */}
@@ -1617,11 +1352,13 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
             <textarea
               ref={textareaRef}
               rows={1}
+              aria-label="Pesan untuk asisten"
+              aria-describedby="chat-input-help"
               value={inputText}
               onChange={handleTextareaInput}
               onKeyDown={handleKeyDown}
               onPaste={handlePaste}
-              placeholder="Tanyakan keluhan, jadwal dokter, kamar VIP, atau BPJS..."
+              placeholder="Tanyakan layanan rumah sakit, jadwal, kamar rawat inap, atau BPJS..."
               className={`flex-1 min-w-0 py-2 pl-3 pr-2 bg-transparent focus:outline-none resize-none leading-relaxed placeholder:text-slate-400 text-slate-800 transition-all ${seniorMode ? 'text-base' : 'text-sm'
                 }`}
               style={{ minHeight: '40px', maxHeight: '120px' }}
@@ -1647,8 +1384,9 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
                     setInputText('');
                     if (textareaRef.current) textareaRef.current.style.height = 'auto';
                   }}
-                  className="p-2.5 sm:p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-200/50 transition-colors"
+                  className="min-h-10 min-w-10 p-2.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-200/50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E11D48]"
                   title="Hapus ketikan"
+                  aria-label="Hapus ketikan"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -1659,8 +1397,9 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={isProcessingDoc || isLoading}
-                className="p-2.5 sm:p-2 rounded-xl text-slate-500 hover:text-[#E11D48] hover:bg-rose-50 transition-colors"
+                className="min-h-10 min-w-10 p-2.5 rounded-xl text-slate-500 hover:text-[#E11D48] hover:bg-rose-50 transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E11D48]"
                 title="Unggah PDF/Dokumen agar chatbot membacanya"
+                aria-label="Unggah dokumen"
               >
                 {isProcessingDoc ? (
                   <Loader2 className="w-4 h-4 animate-spin text-[#E11D48]" />
@@ -1674,12 +1413,14 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
                 type="button"
                 onClick={toggleSpeechRecognition}
                 disabled={isTranscribing || isLoading}
-                className={`p-2.5 sm:p-2 rounded-xl transition-all flex items-center justify-center ${isListening
+                className={`min-h-10 min-w-10 p-2.5 rounded-xl transition-all flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E11D48] ${isListening
                   ? 'bg-rose-500 text-white ring-4 ring-rose-200 animate-pulse shadow-md'
                   : isTranscribing
                     ? 'bg-rose-50 text-rose-600 cursor-wait'
                     : 'text-slate-500 hover:text-[#E11D48] hover:bg-rose-50'
                   }`}
+                aria-label={isListening ? 'Hentikan rekaman suara' : isTranscribing ? 'Sedang mentranskripsi suara' : 'Mulai input suara'}
+                aria-pressed={isListening}
                 title={
                   isListening
                     ? 'Sedang merekam... Klik untuk selesai'
@@ -1699,11 +1440,12 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
               <button
                 type="submit"
                 disabled={!inputText.trim() || isLoading || isListening}
-                className={`p-2.5 sm:px-3.5 sm:py-2 rounded-xl font-bold text-xs uppercase tracking-wider flex items-center justify-center space-x-1.5 transition-all shadow-sm ${!inputText.trim() || isLoading || isListening
+                className={`min-h-10 p-2.5 sm:px-3.5 rounded-xl font-bold text-xs uppercase tracking-wider flex items-center justify-center space-x-1.5 transition-all shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E11D48] focus-visible:ring-offset-2 ${!inputText.trim() || isLoading || isListening
                   ? 'bg-slate-200 text-slate-400 cursor-not-allowed'
                   : 'bg-[#E11D48] hover:bg-[#BE123C] text-white active:scale-95 shadow-rose-500/25'
                   }`}
                 title="Kirim pertanyaan ke Asisten AI"
+                  aria-label="Kirim pertanyaan"
               >
                 <span className="hidden sm:inline">Kirim</span>
                 <Send className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
@@ -1712,7 +1454,7 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
           </form>
 
           {/* Petunjuk & Catatan Kaki */}
-          <div className="flex items-center justify-center sm:justify-between gap-2 text-[11px] text-slate-400 px-1">
+          <div id="chat-input-help" className="flex items-center justify-center sm:justify-between gap-2 text-[11px] text-slate-400 px-1">
             <span className="hidden sm:inline">
               Tekan <kbd className="px-1.5 py-0.5 rounded bg-slate-100 border border-[#E2E8F0] text-slate-600 font-mono">Enter</kbd> untuk kirim, <kbd className="px-1.5 py-0.5 rounded bg-slate-100 border border-[#E2E8F0] text-slate-600 font-mono">Shift + Enter</kbd> untuk baris baru
             </span>
@@ -1740,9 +1482,9 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
                 </div>
                 <div>
                   <h2 id="voice-call-title" className="text-sm font-semibold text-[#0F172A]">
-                    Dewi • Customer Service
+                    Umbrella Customer AI
                   </h2>
-                  <p className="text-xs text-[#64748B]">RS PT Umbrella Corp</p>
+                  <p className="text-xs text-[#64748B]">Asisten layanan virtual</p>
                 </div>
               </div>
 
@@ -1807,11 +1549,11 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
               )}
 
               <p className="text-base font-semibold text-[#0F172A]" aria-live="polite">
-                {voiceCallPhase === 'ready' && 'Panggilan suara Dewi'}
+                {voiceCallPhase === 'ready' && 'Panggilan dengan asisten AI'}
                 {voiceCallPhase === 'listening' && 'Mendengarkan pertanyaan Anda'}
                 {voiceCallPhase === 'transcribing' && 'Memproses ucapan Anda'}
-                {voiceCallPhase === 'thinking' && 'Memeriksa informasi RS'}
-                {voiceCallPhase === 'speaking' && 'Dewi sedang menjawab'}
+                {voiceCallPhase === 'thinking' && 'Menyiapkan jawaban'}
+                {voiceCallPhase === 'speaking' && 'Asisten AI sedang menjawab'}
                 {voiceCallPhase === 'error' && 'Koneksi terganggu'}
               </p>
 
@@ -1869,7 +1611,7 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
               </div>
 
               <p className="mt-5 text-[11px] text-[#64748B]">
-                Layanan suara otomatis RS Umbrella. Hindari menyebut NIK atau data sensitif.
+                Layanan suara otomatis dengan asisten AI. Hindari menyebut NIK atau data sensitif.
               </p>
             </div>
           </div>

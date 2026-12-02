@@ -1,17 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { LandingPage } from './components/LandingPage';
-import { RoomBookingModal } from './components/RoomBookingModal';
 import { PlaygroundHeader } from './components/PlaygroundHeader';
 import { ChatPlayground, ChatItem } from './components/ChatPlayground';
 import { TutorialModal } from './components/TutorialModal';
 
 import { AuthModal } from './components/AuthModal';
 import { useAuth } from './contexts/AuthContext';
-import {
-  DEFAULT_GEMINI_MODEL,
-  DEFAULT_HOSPITAL_CONTEXT,
-  callGeminiLive,
-} from './services/geminiService';
+import { callOpenRouter } from './services/openRouterService';
 import { getCurrentWIB } from './services/chatEngine';
 import {
   getOrCreateCurrentSession,
@@ -53,13 +48,8 @@ export const App: React.FC = () => {
   }, [user?.id]);
   const [isAuthOpen, setIsAuthOpen] = useState<boolean>(false);
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
-  const [isRoomBookingOpen, setIsRoomBookingOpen] = useState<boolean>(false);
-  const [apiKey, setApiKey] = useState<string>('');
-  const [systemContext, setSystemContext] = useState<string>(DEFAULT_HOSPITAL_CONTEXT);
   const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
   const [uploadedDocumentText, setUploadedDocumentText] = useState<string>('');
-  const [rememberKey, setRememberKey] = useState<boolean>(false);
-  const [selectedModel, setSelectedModel] = useState<string>('gemini-flash-latest');
 
   // 3. Status Modal Panduan Penggunaan
   const [isTutorialOpen, setIsTutorialOpen] = useState<boolean>(false);
@@ -79,6 +69,7 @@ export const App: React.FC = () => {
     }
   };
 
+<<<<<<< Updated upstream
   // Kirim pertanyaan ke Gemini AI
   const handleSendMessage = async (queryText: string, forceAI: boolean = true): Promise<string> => {
     const timestamp = getCurrentWIB();
@@ -119,6 +110,15 @@ export const App: React.FC = () => {
       return aiMessage.text;
     }
 
+=======
+  // Kirim pertanyaan ke OpenRouter.
+  const handleSendMessage = async (queryText: unknown): Promise<string> => {
+    const safeQuery = typeof queryText === 'string' ? queryText.trim() : '';
+    if (!safeQuery) return '';
+
+    const timestamp = getCurrentWIB();
+
+>>>>>>> Stashed changes
     // 1. Tambahkan Pesan Pasien/Pengguna
     const userMessage: ChatItem = {
       id: `usr-${Date.now()}`,
@@ -135,7 +135,7 @@ export const App: React.FC = () => {
       void persistMessage(sessionId, userMessage);
     }
 
-    // 2. Panggil API Live Google Gemini (Kunci API & Konfigurasi otomatis dari ENV / Sistem)
+    // Chat responses are generated only by the server-side OpenRouter API.
     setIsLoading(true);
 
     try {
@@ -144,6 +144,7 @@ export const App: React.FC = () => {
         text: m.text,
       }));
 
+<<<<<<< Updated upstream
       const combinedContext = systemContext + (uploadedDocumentText ? `\n\n[Dokumen Terlampir]\n${uploadedDocumentText}` : '');
       const aiText = await callGeminiLive({
         userQuery: queryText,
@@ -152,6 +153,12 @@ export const App: React.FC = () => {
         model: selectedModel,
         systemContext: combinedContext,
         forceAI,
+=======
+      const aiText = await callOpenRouter({
+        userQuery: safeQuery,
+        chatHistory: historyForAPI,
+        context: uploadedDocumentText,
+>>>>>>> Stashed changes
       });
 
       const aiMessage: ChatItem = {
@@ -167,12 +174,12 @@ export const App: React.FC = () => {
       }
       return aiText;
     } catch (error: any) {
-      console.error('Gemini Live API Call Error:', error);
+      console.error('OpenRouter API call error:', error);
 
       const errorMessage: ChatItem = {
         id: `ai-err-${Date.now()}`,
         sender: 'ai',
-        text: `⚠️ **KENDALA SISTEM ASISTEN AI**: Mohon maaf, sistem AI kami sedang mengalami kendala jaringan atau batas kuota saat memproses pertanyaan Anda.\n\nUntuk informasi cepat dan layanan darurat, silakan langsung hubungi **Call Center RS Umbrella di (021) 8065-0000** atau **IGD 24 Jam di (021) 8065-9911**.`,
+        text: error instanceof Error ? error.message : 'Maaf, Asisten Umbrella sedang mengalami kendala. Silakan coba kembali.',
         timestamp: getCurrentWIB(),
         isError: true,
       };
@@ -190,9 +197,14 @@ export const App: React.FC = () => {
   // Buka Asisten AI dari Landing Page (dengan opsi kueri awal dari kartu kapabilitas)
   const handleLaunchAssistantFromLanding = (initialPrompt?: string, forceAI: boolean = true) => {
     setCurrentView('chatbot');
-    if (initialPrompt) {
+    const prompt = typeof initialPrompt === 'string' ? initialPrompt.trim() : '';
+    if (prompt) {
       setTimeout(() => {
+<<<<<<< Updated upstream
         handleSendMessage(initialPrompt, forceAI);
+=======
+        handleSendMessage(prompt);
+>>>>>>> Stashed changes
       }, 100);
     }
   };
@@ -221,11 +233,14 @@ export const App: React.FC = () => {
           isLoading={isLoading}
           onSendMessage={handleSendMessage}
           onClearChat={handleClearChat}
+          context={uploadedDocumentText}
           uploadedFileName={uploadedFileName}
           onFileUpload={(file, extractedText) => {
             setUploadedFileName(file.name);
             if (extractedText) {
-              setUploadedDocumentText((prev) => (prev ? prev + '\\n\\n' + extractedText : extractedText));
+              setUploadedDocumentText((previous) =>
+                previous ? `${previous}\n\n${extractedText}` : extractedText,
+              );
             }
           }}
         />
@@ -243,11 +258,6 @@ export const App: React.FC = () => {
         isOpen={isAuthOpen}
         onClose={() => setIsAuthOpen(false)}
         initialMode={authMode}
-      />
-
-      <RoomBookingModal
-        isOpen={isRoomBookingOpen}
-        onClose={() => setIsRoomBookingOpen(false)}
       />
 
     </div>

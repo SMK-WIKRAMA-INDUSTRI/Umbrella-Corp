@@ -255,7 +255,58 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
     onLaunchAssistant(initialPrompt, forceAI);
   };
 
+<<<<<<< Updated upstream
   // Initialize 8B scroll-driven measurements & observers
+=======
+  // State menu navigasi seluler (Hamburger menu untuk layar HP & Tablet)
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isRoomBookingOpen, setIsRoomBookingOpen] = useState(false);
+  const mobileMenuButtonRef = useRef<HTMLButtonElement | null>(null);
+  const mobileDrawerRef = useRef<HTMLDivElement | null>(null);
+
+  // State & Ref untuk Navigasi Pill Ager-Ager (Glasses Jelly Highlight yang meluncur halus mengikuti kursor)
+  const [activeNav, setActiveNav] = useState('beranda');
+  const [hoveredNav, setHoveredNav] = useState<string | null>(null);
+  const [indicatorStyle, setIndicatorStyle] = useState<{ left: number; width: number; opacity: number }>({
+    left: 4,
+    width: 80,
+    opacity: 1,
+  });
+
+  const navContainerRef = useRef<HTMLElement | null>(null);
+  const navItemsRef = useRef<{ [key: string]: HTMLElement | null }>({});
+  const indicatorRef = useRef<HTMLDivElement | null>(null);
+
+  const updateIndicator = useCallback((targetId: string) => {
+    const container = navContainerRef.current;
+    const targetEl = navItemsRef.current[targetId];
+    if (container && targetEl) {
+      const containerRect = container.getBoundingClientRect();
+      const targetRect = targetEl.getBoundingClientRect();
+      const targetLeft = targetRect.left - containerRect.left;
+      const targetWidth = targetRect.width;
+
+      setIndicatorStyle({
+        left: targetLeft,
+        width: targetWidth,
+        opacity: 1,
+      });
+
+      if (indicatorRef.current) {
+        try {
+          animate(indicatorRef.current, {
+            left: `${targetLeft}px`,
+            width: `${targetWidth}px`,
+            opacity: 1,
+            ease: 'outElastic',
+            duration: 550,
+          });
+        } catch (_) { }
+      }
+    }
+  }, []);
+
+>>>>>>> Stashed changes
   useEffect(() => {
     if (!pageRef.current) return;
     return initUmbrellaMotionKit(pageRef.current);
@@ -295,7 +346,28 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
   useEffect(() => {
     document.body.style.overflow = isMobileMenuOpen ? 'hidden' : '';
     if (isMobileMenuOpen) {
+<<<<<<< Updated upstream
       navCloseRef.current?.focus();
+=======
+      document.body.style.overflow = 'hidden';
+      const timer = window.setTimeout(() => {
+        mobileDrawerRef.current?.querySelector<HTMLButtonElement>('button')?.focus();
+      }, 0);
+      const handleEscape = (event: KeyboardEvent) => {
+        if (event.key === 'Escape') {
+          setIsMobileMenuOpen(false);
+          window.requestAnimationFrame(() => mobileMenuButtonRef.current?.focus());
+        }
+      };
+      window.addEventListener('keydown', handleEscape);
+      return () => {
+        window.clearTimeout(timer);
+        window.removeEventListener('keydown', handleEscape);
+        document.body.style.overflow = '';
+      };
+    } else {
+      document.body.style.overflow = '';
+>>>>>>> Stashed changes
     }
     return () => {
       document.body.style.overflow = '';
@@ -346,11 +418,37 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
       maximumFractionDigits: 0,
     }).format(amount);
 
+<<<<<<< Updated upstream
   const featuredDoctors = [
     INITIAL_DOCTORS[0],
     INITIAL_DOCTORS[1],
     INITIAL_DOCTORS[4],
     INITIAL_DOCTORS[5],
+=======
+  // Daftar Menu Navigasi Utama
+  const navItems = [
+    {
+      id: 'beranda',
+      label: 'Beranda',
+      href: '#beranda',
+      isAnchor: true,
+    },
+    {
+      id: 'chatbot',
+      label: 'Chatbot AI',
+      onClick: () => handleLaunchAssistant(),
+    },
+    {
+      id: 'rekam-medis',
+      label: 'Rekam Medis',
+      onClick: () => setMedicalOpen(true),
+    },
+    {
+      id: 'peta-lokasi',
+      label: 'Peta Lokasi',
+      onClick: () => setLocationOpen(true),
+    },
+>>>>>>> Stashed changes
   ];
 
   const featuredBeds = INITIAL_BEDS.slice(0, 6);
@@ -1087,6 +1185,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
             className="grid grid-cols-2 sm:flex sm:flex-wrap items-center justify-center gap-2 sm:gap-3 mb-8 p-1.5 bg-slate-100 rounded-2xl max-w-3xl mx-auto border border-slate-200"
           >
             <button
+<<<<<<< Updated upstream
               type="button"
               role="tab"
               aria-selected={hubTab === 'calculator'}
@@ -1099,10 +1198,18 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
             >
               <Calculator className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>Kamar VIP</span>
+=======
+              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+              className="px-3 py-2 rounded-full bg-rose-50 text-[#E11D48] border border-rose-200 text-xs font-bold flex items-center space-x-1.5 active:scale-95 shadow-2xs whitespace-nowrap shrink-0"
+            >
+              <span>Beranda</span>
+>>>>>>> Stashed changes
             </button>
 
             <button
+              ref={mobileMenuButtonRef}
               type="button"
+<<<<<<< Updated upstream
               role="tab"
               aria-selected={hubTab === 'schedule'}
               onClick={() => setHubTab('schedule')}
@@ -1111,6 +1218,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
                   ? 'bg-[#E11D48] text-white'
                   : 'bg-transparent text-slate-700 hover:bg-white'
               }`}
+=======
+              onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+              className="p-2.5 rounded-xl sm:rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 hover:text-[#E11D48] transition-all border border-slate-200/80 active:scale-95 focus:outline-none shrink-0"
+              aria-label={isMobileMenuOpen ? 'Tutup Menu Navigasi' : 'Buka Menu Navigasi'}
+              aria-expanded={isMobileMenuOpen}
+              aria-controls="landing-mobile-navigation"
+>>>>>>> Stashed changes
             >
               <Calendar className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>Jadwal Dokter</span>
@@ -1147,10 +1261,726 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
             </button>
           </div>
 
+<<<<<<< Updated upstream
           {hubTab === 'calculator' && (
             <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-4 sm:p-8 lg:p-10">
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10">
                 <div className="lg:col-span-7 space-y-6">
+=======
+        </div>
+
+        {/* Backdrop Mobile Drawer */}
+        {isMobileMenuOpen && (
+          <div
+            onClick={() => {
+              setIsMobileMenuOpen(false);
+              window.requestAnimationFrame(() => mobileMenuButtonRef.current?.focus());
+            }}
+            className="lg:hidden fixed inset-0 top-[61px] sm:top-[77px] bg-slate-950/60 backdrop-blur-sm z-40 transition-opacity animate-fade-in"
+          />
+        )}
+
+        {/* Panel Mobile Hamburger Drawer (Solid White agar tidak tembus pandang ke hero belakang) */}
+        {isMobileMenuOpen && (
+          <div
+            id="landing-mobile-navigation"
+            ref={mobileDrawerRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Menu navigasi"
+            className="lg:hidden absolute top-full left-0 right-0 w-full bg-white border-b border-slate-200 shadow-2xl p-4 sm:p-6 z-50 animate-slide-down max-h-[calc(100dvh-64px)] overflow-y-auto"
+          >
+            <div className="space-y-4">
+
+              {/* Header Info Singkat di Menu Mobile */}
+              <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                  Navigasi Layanan Medis
+                </span>
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#E11D48] bg-rose-50 px-2.5 py-1 rounded-full border border-rose-200 whitespace-nowrap shrink-0">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#E11D48] animate-pulse"></span>
+                  Sistem AI Aktif
+                </span>
+              </div>
+
+              {/* List Item Navigasi Utama */}
+              <div className="grid grid-cols-1 gap-2">
+                {navItems.map((item) => {
+                  const isActive = activeNav === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      onClick={() => {
+                        setActiveNav(item.id);
+                        setIsMobileMenuOpen(false);
+                        if (item.isAnchor) {
+                          window.location.hash = item.href || '#';
+                        } else {
+                          item.onClick?.();
+                        }
+                      }}
+                      className={`w-full min-h-[46px] flex items-center justify-between gap-2 px-4 py-3 rounded-xl text-left text-sm font-semibold transition-all ${
+                        isActive
+                          ? 'bg-[#E11D48] text-white shadow-md shadow-rose-500/20'
+                          : 'bg-slate-50 hover:bg-slate-100 text-slate-800'
+                      }`}
+                    >
+                      <span>{item.label}</span>
+                      {item.id === 'chatbot' ? (
+                        <span
+                          className={`text-[10px] px-2.5 py-0.5 rounded-full font-bold whitespace-nowrap ${
+                            isActive ? 'bg-white text-[#E11D48]' : 'bg-rose-100 text-[#E11D48]'
+                          }`}
+                        >
+                          AKTIF 24 JAM ✨
+                        </span>
+                      ) : item.id === 'beranda' ? (
+                        <span className="text-xs opacity-75 whitespace-nowrap">Utama</span>
+                      ) : null}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Tombol Aksi Masuk & Daftar / Info Akun Pasien untuk Mobile */}
+              <div className="pt-3 border-t border-slate-100">
+                {user ? (
+                  <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
+                    <span className="flex items-center gap-2 text-sm font-semibold text-slate-800 min-w-0 truncate">
+                      <UserIcon className="w-4 h-4 text-[#E11D48] shrink-0" />
+                      <span className="truncate">{profile?.username || user.email?.split('@')[0]}</span>
+                    </span>
+                    <button
+                      onClick={() => {
+                        setIsMobileMenuOpen(false);
+                        signOut();
+                      }}
+                      className="px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 font-semibold text-xs flex items-center gap-1.5 whitespace-nowrap shrink-0 active:scale-95"
+                    >
+                      <LogOut className="w-3.5 h-3.5" />
+                      <span>Keluar</span>
+                    </button>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <button
+                      onClick={() => {
+                        setIsMobileMenuOpen(false);
+                        setAuthMode('login');
+                        setAuthOpen(true);
+                      }}
+                      className="w-full min-h-[44px] py-2.5 rounded-xl border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 font-semibold text-sm text-center transition-all active:scale-95"
+                    >
+                      Masuk
+                    </button>
+                    <button
+                      onClick={() => {
+                        setIsMobileMenuOpen(false);
+                        setAuthMode('register');
+                        setAuthOpen(true);
+                      }}
+                      className="w-full min-h-[44px] py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm text-center shadow-sm transition-all active:scale-95"
+                    >
+                      Daftar
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Hotline IGD Darurat Mobile Banner */}
+              <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-left text-xs text-slate-700 flex items-center justify-between gap-2.5">
+                <div className="min-w-0">
+                  <div className="font-bold text-[#BE123C] leading-snug">Hotline IGD Darurat: (021) 8065-9911</div>
+                  <div className="text-[11px] text-slate-600 mt-0.5">Ambulans Siaga 24 Jam: 119</div>
+                </div>
+                <a
+                  href="tel:02180659911"
+                  className="px-3.5 py-2 rounded-lg bg-[#E11D48] text-white font-bold text-xs shadow-sm flex items-center space-x-1.5 whitespace-nowrap shrink-0"
+                >
+                  <Phone className="w-3.5 h-3.5" />
+                  <span>Panggil</span>
+                </a>
+              </div>
+
+            </div>
+          </div>
+        )}
+      </header>
+
+      {/* Bagian Hero: Animatif (ColdEmailCrowdHero) */}
+      <section id="beranda" className="border-b border-[#E2E8F0] bg-white">
+        <ColdEmailCrowdHero
+          brand="Umbrella Healthcare"
+          onLaunchAssistant={handleLaunchAssistant}
+        />
+      </section>
+
+      {/* Pusat Eksplorasi Pasien & Fasilitas Rumah Sakit (Fitur Interaktif Nyata & Edukatif) */}
+      <section id="fitur-layanan" className="pt-8 sm:pt-14 pb-12 sm:pb-24 max-w-[1300px] mx-auto px-4 sm:px-6 w-full">
+
+        {/* Header Bagian: Terpusat, Elegan, Interaktif */}
+        <div className="text-center max-w-3xl mx-auto mb-8 sm:mb-12 space-y-3">
+          <span className="text-[11px] sm:text-xs font-bold text-[#E11D48] tracking-widest uppercase inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-rose-50 border border-rose-200">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#E11D48] animate-pulse"></span>
+            PUSAT INTERAKTIF PASIEN &amp; RS UMBRELLA
+          </span>
+          <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight text-[#0F172A] leading-tight">
+            Eksplorasi Fasilitas &amp; Simulasi Pasien
+          </h2>
+          <p className="text-[13.5px] sm:text-base text-slate-600 leading-relaxed font-normal">
+            Bukan sekadar daftar informasi statis—gunakan simulator interaktif kami untuk menghitung estimasi biaya rawat inap VIP, memeriksa jadwal dokter spesialis siaga hari ini, menguji kesiapan berkas BPJS, hingga meninjau direktori denah tiap lantai gedung kami.
+          </p>
+        </div>
+
+        {/* Tab Navigasi Interaktif (4 Tab Berbasis Warna Merah, Putih, Hitam) */}
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center justify-center gap-2 sm:gap-3 mb-8 sm:mb-10 p-1.5 bg-slate-100/90 rounded-2xl max-w-3xl mx-auto border border-slate-200 shadow-inner">
+          <button
+            onClick={() => setHubTab('calculator')}
+            className={`flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 px-3 sm:px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all duration-200 min-h-[42px] ${
+              hubTab === 'calculator'
+                ? 'bg-[#E11D48] text-white shadow-md'
+                : 'bg-transparent text-slate-700 hover:text-[#0F172A] hover:bg-white/80'
+            }`}
+          >
+            <Calculator className="w-4 h-4 shrink-0" />
+            <span className="truncate">Kamar VIP</span>
+          </button>
+
+          <button
+            onClick={() => setHubTab('schedule')}
+            className={`flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 px-3 sm:px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all duration-200 min-h-[42px] ${
+              hubTab === 'schedule'
+                ? 'bg-[#E11D48] text-white shadow-md'
+                : 'bg-transparent text-slate-700 hover:text-[#0F172A] hover:bg-white/80'
+            }`}
+          >
+            <Calendar className="w-4 h-4 shrink-0" />
+            <span className="truncate">Jadwal Dokter</span>
+          </button>
+
+          <button
+            onClick={() => setHubTab('bpjs')}
+            className={`flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 px-3 sm:px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all duration-200 min-h-[42px] ${
+              hubTab === 'bpjs'
+                ? 'bg-[#E11D48] text-white shadow-md'
+                : 'bg-transparent text-slate-700 hover:text-[#0F172A] hover:bg-white/80'
+            }`}
+          >
+            <ShieldCheck className="w-4 h-4 shrink-0" />
+            <span className="truncate">BPJS &amp; Asuransi</span>
+          </button>
+
+          <button
+            onClick={() => setHubTab('directory')}
+            className={`flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 px-3 sm:px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all duration-200 min-h-[42px] ${
+              hubTab === 'directory'
+                ? 'bg-[#E11D48] text-white shadow-md'
+                : 'bg-transparent text-slate-700 hover:text-[#0F172A] hover:bg-white/80'
+            }`}
+          >
+            <Building2 className="w-4 h-4 shrink-0" />
+            <span className="truncate">Denah Lantai</span>
+          </button>
+        </div>
+
+        {/* Konten Tab 1: Kalkulator Biaya & Visualisasi Ranjang VIP */}
+        {hubTab === 'calculator' && (
+          <div className="bg-[#FCFBF8] rounded-[28px] border border-stone-200/80 shadow-[0_16px_45px_-28px_rgba(71,62,56,0.28)] p-4 sm:p-8 lg:p-10 transition-all">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-12">
+              
+              {/* Kolom Kiri: Konfigurasi Kamar & Opsi Inap (7 Kolom) */}
+              <div className="lg:col-span-7 space-y-5 sm:space-y-6">
+                <div>
+                  <h3 className="text-lg sm:text-2xl font-semibold text-[#253042] tracking-normal mb-1.5 flex items-start sm:items-center gap-2.5 leading-snug">
+                    <Bed className="w-5 h-5 sm:w-6 sm:h-6 text-rose-700/75 shrink-0 mt-0.5 sm:mt-0" />
+                    <span>Simulasi Tarif Rawat Inap &amp; Ketersediaan Ranjang</span>
+                  </h3>
+                  <p className="text-xs sm:text-sm text-slate-500 font-normal leading-relaxed">
+                    Pilih tipe paviliun, jumlah malam rawat inap, serta fasilitas pendamping untuk mendapatkan rincian estimasi biaya transparan.
+                  </p>
+                </div>
+
+                {/* Pemilihan Tipe Kamar */}
+                <div className="space-y-2.5">
+                  <label className="text-[13px] font-semibold text-slate-700 block">
+                    Pilih tipe paviliun kamar
+                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCalcRoomType('aster');
+                        setSelectedBedId('AST-401');
+                      }}
+                      className={`p-3.5 sm:p-4 rounded-2xl border text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 focus-visible:ring-offset-2 ${
+                        calcRoomType === 'aster'
+                          ? 'border-rose-200 bg-[#FFF7F6] shadow-[inset_3px_0_0_#D7A5A4]'
+                          : 'border-stone-200/90 bg-white/80 hover:border-rose-200 hover:bg-[#FFFCFB]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2 mb-1">
+                        <span className="font-semibold text-sm text-[#253042]">VIP Aster</span>
+                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#F4EAEA] text-[#765D5D] whitespace-nowrap shrink-0">
+                          4 Bed
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-500 mb-2">Lantai 4 Gedung Utama</p>
+                      <p className="text-xs font-semibold text-[#A84F54] whitespace-nowrap">Rp 1.650.000 <span className="font-normal text-[11px] text-slate-500">/malam</span></p>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCalcRoomType('melati');
+                        setSelectedBedId('MLT-405');
+                      }}
+                      className={`p-3.5 sm:p-4 rounded-2xl border text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 focus-visible:ring-offset-2 ${
+                        calcRoomType === 'melati'
+                          ? 'border-rose-200 bg-[#FFF7F6] shadow-[inset_3px_0_0_#D7A5A4]'
+                          : 'border-stone-200/90 bg-white/80 hover:border-rose-200 hover:bg-[#FFFCFB]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2 mb-1">
+                        <span className="font-semibold text-sm text-[#253042]">VIP Melati</span>
+                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#F4EAEA] text-[#765D5D] whitespace-nowrap shrink-0">
+                          2 Bed
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-500 mb-2">Lantai 4 Wing Timur</p>
+                      <p className="text-xs font-semibold text-[#A84F54] whitespace-nowrap">Rp 1.650.000 <span className="font-normal text-[11px] text-slate-500">/malam</span></p>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCalcRoomType('vvip');
+                        setSelectedBedId('VVIP-501');
+                      }}
+                      className={`p-3.5 sm:p-4 rounded-2xl border text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 focus-visible:ring-offset-2 ${
+                        calcRoomType === 'vvip'
+                          ? 'border-rose-200 bg-[#FFF7F6] shadow-[inset_3px_0_0_#D7A5A4]'
+                          : 'border-stone-200/90 bg-white/80 hover:border-rose-200 hover:bg-[#FFFCFB]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2 mb-1">
+                        <span className="font-semibold text-sm text-[#253042]">VVIP Aster Suite</span>
+                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#EAEAE5] text-[#60655F] whitespace-nowrap shrink-0">
+                          2 Suite
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-500 mb-2">Lantai 5 Penthouse</p>
+                      <p className="text-xs font-semibold text-[#A84F54] whitespace-nowrap">Rp 2.850.000 <span className="font-normal text-[11px] text-slate-500">/malam</span></p>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Durasi Menginap */}
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="text-[13px] font-semibold text-slate-700">
+                      Durasi menginap pasien
+                    </label>
+                    <span className="text-xs font-semibold text-[#A84F54] bg-[#FFF7F6] px-2.5 py-1 rounded-lg border border-rose-200/70 whitespace-nowrap shrink-0">
+                      {calcNights} Malam
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-3 sm:flex sm:items-center gap-2">
+                    {[1, 2, 3, 5, 7].map((n) => (
+                      <button
+                        key={n}
+                        type="button"
+                        onClick={() => setCalcNights(n)}
+                        className={`sm:flex-1 py-2.5 px-2 rounded-xl text-xs font-semibold border transition-all whitespace-nowrap min-h-[44px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 focus-visible:ring-offset-2 ${
+                          calcNights === n
+                            ? 'bg-[#F4E9E7] text-[#554A49] border-[#DEC7C4] shadow-[inset_0_-2px_0_#CDA9A5]'
+                            : 'bg-[#FAFAF8] text-slate-700 border-stone-200 hover:border-rose-200 hover:bg-[#FFFDFC]'
+                        }`}
+                      >
+                        {n} Malam
+                      </button>
+                    ))}
+                    <div className="flex items-center border border-stone-200 rounded-xl bg-[#FAFAF8] overflow-hidden min-h-[44px]">
+                      <button
+                        type="button"
+                        onClick={() => setCalcNights(Math.max(1, calcNights - 1))}
+                        className="flex-1 px-3 py-2 text-slate-700 hover:bg-slate-200 font-black text-sm transition-colors"
+                        title="Kurangi 1 Malam"
+                      >
+                        -
+                      </button>
+                      <span className="w-px h-5 bg-slate-200" />
+                      <button
+                        type="button"
+                        onClick={() => setCalcNights(calcNights + 1)}
+                        className="flex-1 px-3 py-2 text-slate-700 hover:bg-slate-200 font-black text-sm transition-colors"
+                        title="Tambah 1 Malam"
+                      >
+                        +
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Layanan Fasilitas Pendamping Tambahan */}
+                <div className="space-y-2.5">
+                  <label className="text-[13px] font-semibold text-slate-700 block">
+                    Fasilitas pendamping tambahan <span className="font-normal text-slate-500">(opsional)</span>
+                  </label>
+                  <div className="space-y-2.5">
+                    <label className={`flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-4 p-3.5 rounded-xl border cursor-pointer transition-all ${
+                      calcExtraSofa ? 'border-rose-200/80 bg-[#FFF9F8]' : 'border-stone-200/90 bg-[#FAFAF8] hover:border-stone-300'
+                    }`}>
+                      <div className="flex items-start gap-3 min-w-0">
+                        <input
+                          type="checkbox"
+                          checked={calcExtraSofa}
+                          onChange={(e) => setCalcExtraSofa(e.target.checked)}
+                          className="w-4 h-4 mt-0.5 accent-[#B96A6D] rounded cursor-pointer shrink-0"
+                        />
+                        <div className="min-w-0">
+                          <p className="text-[13px] sm:text-xs font-semibold text-[#253042] leading-snug">Ekstra Sofa Bed &amp; Selimut Pasien</p>
+                          <p className="text-xs sm:text-[11px] text-slate-500 leading-relaxed mt-0.5">Kenyamanan ekstra untuk 1 orang anggota keluarga penunggu</p>
+                        </div>
+                      </div>
+                      <span className="text-xs font-extrabold text-[#E11D48] sm:text-slate-700 bg-rose-50 sm:bg-transparent px-2.5 py-1 sm:p-0 rounded-lg border border-rose-200/70 sm:border-0 self-start sm:self-auto ml-7 sm:ml-0 whitespace-nowrap shrink-0">
+                        +Rp 150.000 /mlm
+                      </span>
+                    </label>
+
+                    <label className={`flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-4 p-3.5 rounded-xl border cursor-pointer transition-all ${
+                      calcGourmet ? 'border-rose-200/80 bg-[#FFF9F8]' : 'border-stone-200/90 bg-[#FAFAF8] hover:border-stone-300'
+                    }`}>
+                      <div className="flex items-start gap-3 min-w-0">
+                        <input
+                          type="checkbox"
+                          checked={calcGourmet}
+                          onChange={(e) => setCalcGourmet(e.target.checked)}
+                          className="w-4 h-4 mt-0.5 accent-[#B96A6D] rounded cursor-pointer shrink-0"
+                        />
+                        <div className="min-w-0">
+                          <p className="text-[13px] sm:text-xs font-semibold text-[#253042] leading-snug">Paket Nutrisi Gourmet Keluarga</p>
+                          <p className="text-xs sm:text-[11px] text-slate-500 leading-relaxed mt-0.5">Menu makanan lezat racikan Chef RS untuk 1 orang penunggu (3x makan)</p>
+                        </div>
+                      </div>
+                      <span className="text-xs font-extrabold text-[#E11D48] sm:text-slate-700 bg-rose-50 sm:bg-transparent px-2.5 py-1 sm:p-0 rounded-lg border border-rose-200/70 sm:border-0 self-start sm:self-auto ml-7 sm:ml-0 whitespace-nowrap shrink-0">
+                        +Rp 200.000 /mlm
+                      </span>
+                    </label>
+
+                    <label className={`flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-4 p-3.5 rounded-xl border cursor-pointer transition-all ${
+                      calcButler ? 'border-rose-200/80 bg-[#FFF9F8]' : 'border-stone-200/90 bg-[#FAFAF8] hover:border-stone-300'
+                    }`}>
+                      <div className="flex items-start gap-3 min-w-0">
+                        <input
+                          type="checkbox"
+                          checked={calcButler}
+                          onChange={(e) => setCalcButler(e.target.checked)}
+                          className="w-4 h-4 mt-0.5 accent-[#B96A6D] rounded cursor-pointer shrink-0"
+                        />
+                        <div className="min-w-0">
+                          <p className="text-[13px] sm:text-xs font-semibold text-[#253042] leading-snug">Butler Medis Pribadi 24 Jam</p>
+                          <p className="text-xs sm:text-[11px] text-slate-500 leading-relaxed mt-0.5">Pendampingan khusus pengurusan admisi, resep obat, &amp; logistik kamar</p>
+                        </div>
+                      </div>
+                      <span className="text-xs font-extrabold text-[#E11D48] sm:text-slate-700 bg-rose-50 sm:bg-transparent px-2.5 py-1 sm:p-0 rounded-lg border border-rose-200/70 sm:border-0 self-start sm:self-auto ml-7 sm:ml-0 whitespace-nowrap shrink-0">
+                        +Rp 300.000 /mlm
+                      </span>
+                    </label>
+                  </div>
+                </div>
+
+                {/* Fasilitas Kamar Default */}
+                <div className="p-4 rounded-2xl bg-[#F5F7F3] border border-[#E3E7DE] text-xs space-y-2.5">
+                  <p className="font-semibold text-slate-800 flex items-start sm:items-center gap-2 leading-snug">
+                    <CheckCircle2 className="w-4 h-4 text-[#71806E] shrink-0 mt-0.5 sm:mt-0" />
+                    <span>Fasilitas standar sudah termasuk di setiap kamar</span>
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-600">
+                    <div className="flex items-center gap-2">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#91A08E] shrink-0"></span>
+                      <span>Ranjang Elektrik Hill-Rom Remote</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#91A08E] shrink-0"></span>
+                      <span>Kamar Mandi Dalam Water Heater</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#91A08E] shrink-0"></span>
+                      <span>Smart TV LED + WiFi RS Cepat</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#91A08E] shrink-0"></span>
+                      <span>Air Purifier Medis HEPA H13</span>
+                    </div>
+                  </div>
+                </div>
+
+              </div>
+
+              {/* Kolom Kanan: Visual Denah Ranjang & Kalkulasi Biaya (5 Kolom) */}
+              <div className="lg:col-span-5 flex flex-col justify-between space-y-5 sm:space-y-6 bg-[#F7F5F1] p-4 sm:p-6 rounded-[24px] border border-stone-200/80">
+                
+                {/* Visualisasi Ranjang Kamar yang Siap Huni */}
+                <div>
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 mb-2.5">
+                    <h4 className="text-[13px] font-semibold text-slate-700">
+                      Visualisasi ranjang siap huni
+                    </h4>
+                    <span className="text-[11px] font-semibold text-[#687866] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0">
+                      <span className="w-2 h-2 rounded-full bg-[#93A691]"></span>
+                      Status Live SIMRS
+                    </span>
+                  </div>
+
+                  <p className="text-xs text-slate-500 leading-relaxed mb-3">
+                    Klik salah satu ranjang untuk memilih posisi ruangan pasien:
+                  </p>
+
+                  <div className="grid grid-cols-2 gap-2.5 mb-4">
+                    {calcRoomType === 'aster' && [
+                      { id: 'AST-401', label: 'Bed Aster 401', view: 'City View' },
+                      { id: 'AST-402', label: 'Bed Aster 402', view: 'Garden View' },
+                      { id: 'AST-403', label: 'Bed Aster 403', view: 'Courtyard' },
+                      { id: 'AST-404', label: 'Bed Aster 404', view: 'Skyline' },
+                    ].map((b) => (
+                      <button
+                        key={b.id}
+                        type="button"
+                        onClick={() => setSelectedBedId(b.id)}
+                        className={`p-3 rounded-2xl border text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 focus-visible:ring-offset-2 ${
+                          selectedBedId === b.id
+                            ? 'bg-[#FFF7F6] text-[#253042] border-rose-200 shadow-[inset_3px_0_0_#CDA5A3]'
+                            : 'bg-white/90 text-slate-700 border-stone-200/90 hover:border-rose-200'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="text-xs font-extrabold truncate">{b.label}</span>
+                          <Bed className="w-3.5 h-3.5 opacity-80 shrink-0" />
+                        </div>
+                        <span className={`text-[10.5px] block mt-1 truncate ${selectedBedId === b.id ? 'text-[#816C6B]' : 'text-slate-500'}`}>
+                          {b.view} • Steril
+                        </span>
+                      </button>
+                    ))}
+
+                    {calcRoomType === 'melati' && [
+                      { id: 'MLT-405', label: 'Bed Melati 405', view: 'Taman Timur' },
+                      { id: 'MLT-406', label: 'Bed Melati 406', view: 'Courtyard Hening' },
+                    ].map((b) => (
+                      <button
+                        key={b.id}
+                        type="button"
+                        onClick={() => setSelectedBedId(b.id)}
+                        className={`p-3 rounded-2xl border text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 focus-visible:ring-offset-2 ${
+                          selectedBedId === b.id
+                            ? 'bg-[#FFF7F6] text-[#253042] border-rose-200 shadow-[inset_3px_0_0_#CDA5A3]'
+                            : 'bg-white/90 text-slate-700 border-stone-200/90 hover:border-rose-200'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="text-xs font-extrabold truncate">{b.label}</span>
+                          <Bed className="w-3.5 h-3.5 opacity-80 shrink-0" />
+                        </div>
+                        <span className={`text-[10.5px] block mt-1 truncate ${selectedBedId === b.id ? 'text-[#816C6B]' : 'text-slate-500'}`}>
+                          {b.view} • Steril
+                        </span>
+                      </button>
+                    ))}
+
+                    {calcRoomType === 'vvip' && [
+                      { id: 'VVIP-501', label: 'Suite VVIP 501', view: 'Penthouse View' },
+                      { id: 'VVIP-502', label: 'Suite VVIP 502', view: 'Sky Suite 180°' },
+                    ].map((b) => (
+                      <button
+                        key={b.id}
+                        type="button"
+                        onClick={() => setSelectedBedId(b.id)}
+                        className={`p-3 rounded-2xl border text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 focus-visible:ring-offset-2 ${
+                          selectedBedId === b.id
+                            ? 'bg-[#FFF7F6] text-[#253042] border-rose-200 shadow-[inset_3px_0_0_#CDA5A3]'
+                            : 'bg-white/90 text-slate-700 border-stone-200/90 hover:border-rose-200'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="text-xs font-extrabold truncate">{b.label}</span>
+                          <Bed className="w-3.5 h-3.5 opacity-80 shrink-0" />
+                        </div>
+                        <span className={`text-[10.5px] block mt-1 truncate ${selectedBedId === b.id ? 'text-[#816C6B]' : 'text-slate-500'}`}>
+                          {b.view} • Steril
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-white/75 border border-stone-200/80 text-xs text-slate-600 flex items-center justify-between gap-2">
+                    <span className="truncate">Ranjang: <strong className="text-[#0F172A]">{selectedBedId}</strong></span>
+                    <span className="text-[#687866] font-semibold whitespace-nowrap shrink-0">Siap huni</span>
+                  </div>
+                </div>
+
+                {/* Ringkasan Perhitungan Biaya Transparan */}
+                <div className="space-y-3 pt-4 border-t border-slate-200">
+                  <h4 className="text-[13px] font-semibold text-slate-700">
+                    Rincian perhitungan biaya
+                  </h4>
+
+                  <div className="space-y-2 text-xs">
+                    <div className="flex justify-between items-start gap-2 text-slate-600">
+                      <span className="leading-snug">Tarif Kamar ({calcNights} mlm x {calcRoomType === 'vvip' ? 'Rp 2.850.000' : 'Rp 1.650.000'}):</span>
+                      <span className="font-bold text-slate-800 whitespace-nowrap shrink-0">
+                        {new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(
+                          (calcRoomType === 'vvip' ? 2850000 : 1650000) * calcNights
+                        )}
+                      </span>
+                    </div>
+
+                    {((calcExtraSofa ? 150000 : 0) + (calcGourmet ? 200000 : 0) + (calcButler ? 300000 : 0)) > 0 && (
+                      <div className="flex justify-between items-start gap-2 text-slate-600">
+                        <span className="leading-snug">Layanan Tambahan ({calcNights} malam):</span>
+                        <span className="font-bold text-slate-800 whitespace-nowrap shrink-0">
+                          {new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(
+                            ((calcExtraSofa ? 150000 : 0) + (calcGourmet ? 200000 : 0) + (calcButler ? 300000 : 0)) * calcNights
+                          )}
+                        </span>
+                      </div>
+                    )}
+
+                    <div className="flex justify-between items-center gap-2 text-slate-600">
+                      <span>Biaya Registrasi &amp; SIMRS:</span>
+                      <span className="font-bold text-[#E11D48] whitespace-nowrap shrink-0">GRATIS (Rp 0)</span>
+                    </div>
+                  </div>
+
+                  {/* Total Estimasi */}
+                  <div className="p-4 rounded-2xl bg-[#FFF8F6] border border-rose-200/80 shadow-[0_10px_24px_-20px_rgba(113,76,73,0.35)] flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-semibold text-slate-500">Total estimasi biaya</p>
+                      <p className="text-lg sm:text-2xl font-semibold text-[#9B4D50] whitespace-nowrap">
+                        {new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(
+                          ((calcRoomType === 'vvip' ? 2850000 : 1650000) +
+                            (calcExtraSofa ? 150000 : 0) +
+                            (calcGourmet ? 200000 : 0) +
+                            (calcButler ? 300000 : 0)) *
+                            calcNights
+                        )}
+                      </p>
+                    </div>
+                    <div className="text-right text-[11px] text-slate-400 whitespace-nowrap shrink-0">
+                      <span>Estimasi</span>
+                      <p className="text-slate-600 font-semibold">{calcNights} Malam</p>
+                    </div>
+                  </div>
+
+                  {/* Tombol Aksi Menghubungkan ke Chatbot AI */}
+                  <div className="space-y-2.5 pt-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleLaunchAssistant(
+                          `Halo, saya ingin menanyakan ketersediaan dan reservasi kamar ${
+                            calcRoomType === 'vvip' ? 'VVIP Aster Suite' : calcRoomType === 'aster' ? 'VIP Aster' : 'VIP Melati'
+                          } ranjang ${selectedBedId} untuk estimasi ${calcNights} malam inap.`
+                        )
+                      }
+                      className="w-full min-h-[44px] py-3 px-3 sm:px-4 rounded-xl bg-[#D33A50] hover:bg-[#B92F43] text-white font-semibold text-[12px] sm:text-[13px] flex items-center justify-center gap-1.5 sm:gap-2 shadow-[0_8px_20px_-12px_rgba(190,18,60,0.45)] transition-all active:scale-[0.98] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 focus-visible:ring-offset-2"
+                    >
+                      <span>Tanya &amp; Reservasi ke Asisten AI</span>
+                      <ArrowRight className="w-4 h-4 shrink-0" />
+                    </button>
+
+                    <a
+                      href="tel:+622180659911"
+                      className="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-white/90 hover:bg-white text-slate-700 font-semibold text-xs border border-stone-200 flex items-center justify-center gap-2 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 focus-visible:ring-offset-2"
+                    >
+                      <PhoneCall className="w-3.5 h-3.5 text-[#E11D48] shrink-0" />
+                      <span>Admisi Rawat Inap (021) 8065-9911</span>
+                    </a>
+
+                    <button
+                      type="button"
+                      onClick={() => setIsRoomBookingOpen(true)}
+                      className="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-[#718071] hover:bg-[#626F62] text-white font-semibold text-xs border border-[#657263] flex items-center justify-center gap-2 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9BAA99] focus-visible:ring-offset-2"
+                    >
+                      <BedDouble className="w-3.5 h-3.5 shrink-0" />
+                      <span>Reservasi Kamar</span>
+                    </button>
+                  </div>
+
+                </div>
+
+              </div>
+
+            </div>
+          </div>
+        )}
+
+        {/* Konten Tab 2: Cek Jadwal Dokter Spesialis Siaga Harian */}
+        {hubTab === 'schedule' && (
+          <div className="bg-white rounded-3xl border border-slate-200 shadow-xl p-4 sm:p-8 lg:p-10 transition-all space-y-5 sm:space-y-6">
+            
+            {/* Filter Hari Praktik (Senin - Sabtu) */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+              <div>
+                <h3 className="text-lg sm:text-2xl font-black text-[#0F172A] tracking-tight mb-1 flex items-start sm:items-center gap-2 leading-snug">
+                  <Stethoscope className="w-5 h-5 sm:w-6 sm:h-6 text-[#E11D48] shrink-0 mt-0.5 sm:mt-0" />
+                  <span>Jadwal Dokter Spesialis Siaga Harian</span>
+                </h3>
+                <p className="text-xs sm:text-sm text-slate-500 font-normal leading-relaxed">
+                  Pilih hari untuk melihat daftar dokter spesialis yang sedang siaga, jam praktik, dan sisa kuota antrean hari ini.
+                </p>
+              </div>
+
+              {/* Hari Praktik Selector */}
+              <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-1.5 p-1.5 bg-slate-100 rounded-2xl border border-slate-200 shrink-0">
+                {['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'].map((day) => (
+                  <button
+                    key={day}
+                    type="button"
+                    onClick={() => setScheduleDay(day)}
+                    className={`px-3 py-2 sm:py-1.5 rounded-xl font-bold text-xs transition-all whitespace-nowrap ${
+                      scheduleDay === day
+                        ? 'bg-[#E11D48] text-white shadow-sm'
+                        : 'bg-transparent text-slate-700 hover:text-[#0F172A] hover:bg-white'
+                    }`}
+                  >
+                    {day}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Filter Spesialisasi */}
+            <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+              <span className="text-xs font-bold text-slate-500 whitespace-nowrap mr-1 shrink-0">Filter Poli:</span>
+              {['Semua', 'Penyakit Dalam', 'Anak', 'Jantung', 'Kandungan', 'Bedah', 'Saraf', 'Kulit'].map((spec) => (
+                <button
+                  key={spec}
+                  type="button"
+                  onClick={() => setScheduleSpecialty(spec)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 border transition-all ${
+                    scheduleSpecialty === spec
+                      ? 'bg-[#0F172A] text-white border-[#0F172A]'
+                      : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  {spec}
+                </button>
+              ))}
+            </div>
+
+            {/* Grid Kartu Dokter yang Siaga pada Hari Tersebut */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+              {INITIAL_DOCTORS.filter((doc) => {
+                const matchDay = doc.days.includes(scheduleDay);
+                if (!matchDay) return false;
+                if (scheduleSpecialty === 'Semua') return true;
+                return doc.specialty.toLowerCase().includes(scheduleSpecialty.toLowerCase());
+              }).map((doc) => (
+                <div
+                  key={doc.id}
+                  className="p-4 sm:p-5 rounded-2xl border border-slate-200 hover:border-[#E11D48] hover:shadow-lg transition-all duration-300 flex flex-col justify-between bg-white group"
+                >
+>>>>>>> Stashed changes
                   <div>
                     <h3 className="text-lg sm:text-2xl font-extrabold text-[#0F172A] mb-1.5 flex items-center gap-2.5">
                       <Bed className="w-5 h-5 text-[#E11D48] shrink-0" aria-hidden="true" />
@@ -1658,6 +2488,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
             </div>
           )}
 
+<<<<<<< Updated upstream
           {hubTab === 'bpjs' && (
             <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-4 sm:p-8 lg:p-10">
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10">
@@ -1671,6 +2502,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
                       Pilih jenis kunjungan untuk melihat syarat dokumen resmi di loket admisi.
                     </p>
                   </div>
+=======
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs text-slate-700 leading-relaxed">
+              <div className="p-4 bg-white rounded-xl border border-rose-100 hover:border-rose-300 hover:shadow-md hover:-translate-y-1 transition-all duration-300">
+                <strong className="block text-slate-900 font-semibold mb-1">
+                  1. Transparansi Sistem AI
+                </strong>
+                Antarmuka percakapan ini menggunakan OpenRouter dengan model yang dikonfigurasi. Sistem ini beroperasi secara otomatis dan tidak menyamar sebagai staf medis manusia.
+              </div>
+>>>>>>> Stashed changes
 
                   <div className="p-1.5 bg-slate-100 rounded-2xl border border-slate-200 grid grid-cols-2 gap-1.5">
                     <button
@@ -1873,7 +2713,134 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
                         selectedFloor === f.floor ? 'text-rose-100' : 'text-slate-600'
                       }`}
                     >
+<<<<<<< Updated upstream
                       {f.subtitle}
+=======
+                      <span>Chatbot AI</span>
+                      <span className="px-1.5 py-0.5 rounded-full bg-rose-50 text-[9.5px] border border-rose-200">
+                        Aktif ✨
+                      </span>
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      onClick={() => setMedicalOpen(true)}
+                      className="hover:text-[#E11D48] transition-colors text-left block"
+                    >
+                      Rekam Medis
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      onClick={() => setLocationOpen(true)}
+                      className="hover:text-[#E11D48] transition-colors text-left block"
+                    >
+                      Peta Lokasi
+                    </button>
+                  </li>
+                </ul>
+              </div>
+
+              {/* Kolom 3: Informasi & Akun */}
+              <div className="lg:col-span-2 space-y-3.5">
+                <h4 className="text-xs font-bold text-slate-900 tracking-wider uppercase">
+                  Informasi &amp; Akun
+                </h4>
+                <ul className="space-y-2.5 text-xs text-slate-600 font-medium">
+                  <li>
+                    <a href="#standar-tata-kelola" className="hover:text-[#E11D48] transition-colors block">
+                      Profil RS &amp; Akreditasi
+                    </a>
+                  </li>
+                  <li>
+                    <button
+                      onClick={() =>
+                        setComingSoonFeature({
+                          title: 'Direktori & Jadwal Praktik Dokter',
+                          desc: 'Sistem booking 17 poliklinik dokter spesialis sedang dalam pengembangan terintegrasi.',
+                        })
+                      }
+                      className="hover:text-[#E11D48] transition-colors text-left block"
+                    >
+                      Jadwal Dokter
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      onClick={() =>
+                        setComingSoonFeature({
+                          title: 'Panduan Alur BPJS Kesehatan',
+                          desc: 'Panduan integrasi PCare dan rujukan berjenjang BPJS sedang disiapkan.',
+                        })
+                      }
+                      className="hover:text-[#E11D48] transition-colors text-left block"
+                    >
+                      Alur Rujukan BPJS
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      onClick={() =>
+                        setComingSoonFeature({
+                          title: 'Portal Masuk Pasien Terdaftar',
+                          desc: 'Autentikasi login pasien dengan enkripsi SIMRS sedang dalam pengujian keamanan.',
+                        })
+                      }
+                      className="hover:text-[#E11D48] transition-colors text-left block"
+                    >
+                      Login Pasien
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      onClick={() =>
+                        setComingSoonFeature({
+                          title: 'Pendaftaran Pasien Baru',
+                          desc: 'Pendaftaran akun pasien baru secara online sedang dalam integrasi SatuSehat Kemenkes.',
+                        })
+                      }
+                      className="hover:text-[#E11D48] transition-colors text-left block"
+                    >
+                      Registrasi
+                    </button>
+                  </li>
+                </ul>
+              </div>
+
+              {/* Kolom 4: Box Inovasi Kesehatan & Langganan (Sesuai Referensi Gambar) */}
+              <div className="lg:col-span-4 bg-slate-50 border border-slate-200/90 rounded-2xl sm:rounded-3xl p-5 sm:p-7 flex flex-col justify-between shadow-sm hover:border-[#E11D48] transition-all">
+                <div className="space-y-2">
+                  <h4 className="text-sm font-extrabold text-[#0F172A] tracking-tight leading-snug">
+                    Inovasi Kesehatan AI. Tetap terhubung dengan RS Umbrella.
+                  </h4>
+                  <p className="text-xs text-slate-500 leading-relaxed font-normal">
+                    Dapatkan info ketersediaan kamar, jadwal dokter spesialis, dan panduan kesehatan terpercaya langsung ke email Anda.
+                  </p>
+                </div>
+
+                <form onSubmit={handleNewsletterSubmit} className="mt-4">
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-0 sm:bg-white sm:border sm:border-slate-200 sm:rounded-full sm:p-1.5 sm:focus-within:border-[#E11D48] sm:focus-within:ring-2 sm:focus-within:ring-rose-100 transition-all sm:shadow-inner w-full">
+                    <input
+                      type="email"
+                      value={newsletterEmail}
+                      onChange={(e) => setNewsletterEmail(e.target.value)}
+                      placeholder="Masukkan email Anda"
+                      required
+                      className="w-full min-w-0 flex-1 px-4 sm:pl-3.5 sm:pr-2 py-2.5 sm:py-2 text-sm sm:text-xs text-slate-800 placeholder-slate-400 bg-white sm:bg-transparent border border-slate-200 sm:border-0 rounded-xl sm:rounded-none focus:outline-none focus:border-[#E11D48] sm:focus:border-transparent shadow-inner sm:shadow-none"
+                    />
+                    <button
+                      type="submit"
+                      className="min-h-[42px] sm:min-h-0 px-4 sm:px-5 py-2.5 rounded-xl sm:rounded-full bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs font-bold transition-all shadow-sm flex-shrink-0 active:scale-95 flex items-center justify-center space-x-1.5 whitespace-nowrap"
+                    >
+                      <span>Langganan</span>
+                      <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                    </button>
+                  </div>
+                  {newsletterSubscribed && (
+                    <p className="text-[#E11D48] text-[11px] font-semibold mt-2.5 pl-1 sm:pl-2 flex items-center space-x-1 animate-fade-in">
+                      <CheckCircle2 className="w-3.5 h-3.5 flex-shrink-0" />
+                      <span>Terima kasih! Email Anda telah terdaftar.</span>
+>>>>>>> Stashed changes
                     </p>
                   </button>
                 ))}
