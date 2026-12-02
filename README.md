@@ -10,9 +10,9 @@
 
 ## 🛡️ Arsitektur Keamanan & Performa (Backend Security by Ihsan)
 Proyek ini telah diperkuat dengan arsitektur berstandar industri:
-1. **Zero Client-Side Secret Leakage:** Kunci API DeepSeek/OpenRouter dipindahkan seluruhnya ke sisi server (`server.js`). Peramban klien tidak pernah memegang atau membocorkan kredensial rahasia.
+1. **Zero Client-Side Secret Leakage:** Kunci API OpenRouter disimpan dan digunakan hanya di server (`server.js`). Peramban klien tidak menerima kredensial rahasia.
 2. **Sliding Window Rate Limiter:** Pembatasan 20 request/menit per IP untuk mencegah *Denial of Service* dan *Denial of Wallet* (pengurasan saldo API oleh bot).
-3. **Instant Knowledge Caching:** Pertanyaan rutin (Tarif Kamar VIP, Hotline IGD, Syarat BPJS) dijawab langsung dari cache memori server (<10ms) tanpa memakan kuota LLM atau menyebabkan *server lag*.
+3. **OpenRouter chat responses:** Setiap jawaban chat diproses melalui OpenRouter dengan model yang dipilih dan basis pengetahuan terstruktur di `src/data/hospitalAssistantPrompt.json`. Angka operasional pada dataset bukan data live; asisten tidak boleh mengarang informasi yang tidak tercantum.
 4. **Optimasi Aset WebP:** Seluruh aset gambar dikonversi ke WebP, memangkas ukuran dari 1,7 MB menjadi 114 KB (efisiensi transfer data >93%).
 5. **Memory-Safe Animations:** Mengendalikan event kursor AnimeJS dengan mekanisme *throttle* untuk mencegah lonjakan CPU dan *memory leak*.
 
@@ -21,16 +21,17 @@ Proyek ini telah diperkuat dengan arsitektur berstandar industri:
 ## 🚀 Cara Menjalankan Proyek
 
 ### 1. Salin Pengaturan Lingkungan
-Salin file `.env.example` menjadi `.env`:
+Salin file `.env.example` menjadi `.env` (di PowerShell gunakan `Copy-Item .env.example .env`):
 ```bash
-cp .env.example .env
+Copy-Item .env.example .env
 ```
-Isi kunci API Anda di dalam file `.env` (disimpan aman di server):
+Isi `OPENROUTER_API_KEY` di file `.env` dengan API key OpenRouter. Kunci disimpan di server dan tidak boleh diberi prefix `VITE_`:
 ```env
 PORT=5000
-DEEPSEEK_API_KEY=your_deepseek_api_key_here
 OPENROUTER_API_KEY=your_openrouter_api_key_here
+OPENROUTER_MODEL=deepseek/deepseek-chat
 ```
+Setelah mengisi key, mulai ulang server agar konfigurasi terbaca.
 
 ### 2. Mode Pengembangan (Development)
 Jalankan backend proxy dan frontend dev server secara bersamaan:

@@ -238,7 +238,7 @@ export const INITIAL_DOCTORS: Doctor[] = [
     status: 'active',
     quotaAvailable: 11,
     quotaTotal: 30,
-    avatarUrl: 'https://images.unsplash.com/photo-1594824813583-162299710325?w=300&auto=format&fit=crop&q=80',
+    avatarUrl: 'https://images.unsplash.com/photo-1559839734-2b71ea197ec2?w=300&auto=format&fit=crop&q=80',
     rating: 5.0,
     acceptsBPJS: true,
     acceptsPrivateInsurance: true
@@ -340,7 +340,7 @@ export const INITIAL_DOCTORS: Doctor[] = [
     status: 'active',
     quotaAvailable: 12,
     quotaTotal: 25,
-    avatarUrl: 'https://images.unsplash.com/photo-1594824813583-162299710325?w=300&auto=format&fit=crop&q=80',
+    avatarUrl: 'https://images.unsplash.com/photo-1559839734-2b71ea197ec2?w=300&auto=format&fit=crop&q=80',
     rating: 4.9,
     acceptsBPJS: true,
     acceptsPrivateInsurance: true
