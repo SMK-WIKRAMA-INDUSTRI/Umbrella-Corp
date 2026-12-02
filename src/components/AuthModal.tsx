@@ -77,7 +77,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialMo
             <h2 className="text-xl font-extrabold text-[#0F172A] tracking-tight">
               {mode === 'login' ? 'Masuk' : 'Daftar Akun Baru'}
             </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-sm text-slate-500 mt-0.5">
               {mode === 'login' ? 'Masuk dengan username & password' : 'Buat akun dengan username & password'}
             </p>
           </div>
@@ -181,7 +181,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialMo
             {mode === 'login' ? 'Masuk' : 'Daftar Sekarang'}
           </button>
 
-          <p className="text-[11px] text-slate-500 text-center">
+          <p className="text-xs text-slate-500 text-center">
             {mode === 'login' ? (
               <>
                 Belum punya akun?{' '}

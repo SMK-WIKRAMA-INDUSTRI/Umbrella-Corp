@@ -161,7 +161,7 @@ export const MedicalRecordsModal: React.FC<MedicalRecordsModalProps> = ({ isOpen
             </div>
             <div>
               <h2 className="text-xl font-extrabold text-[#0F172A]">Rekam Medis Digital</h2>
-              <p className="text-xs text-slate-500 mt-0.5">Riwayat pemeriksaan, diagnosa, dan hasil laboratorium</p>
+              <p className="text-sm text-slate-500 mt-0.5">Riwayat pemeriksaan, diagnosa, dan hasil laboratorium</p>
             </div>
           </div>
           <button onClick={onClose} className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 transition-all">

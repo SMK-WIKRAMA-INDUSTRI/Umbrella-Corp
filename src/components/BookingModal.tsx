@@ -54,7 +54,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
         <div className="px-6 py-4 border-b border-[#E2E8F0] flex items-center justify-between bg-slate-50">
           <div>
             <h3 className="font-bold text-base text-[#0F172A]">Konfirmasi Janji Temu Poliklinik</h3>
-            <p className="text-xs text-[#64748B]">Reservasi Mandiri Pasien Terdaftar SIMRS</p>
+            <p className="text-sm text-[#64748B]">Reservasi Mandiri Pasien Terdaftar SIMRS</p>
           </div>
           <button
             onClick={onClose}
@@ -77,7 +77,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
             <div>
               <h4 className="font-semibold text-sm text-[#0F172A]">{doctor.name}</h4>
               <p className="text-xs text-[#BE123C] font-medium">{doctor.specialty}</p>
-              <p className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
+              <p className="text-xs text-slate-500 flex items-center gap-1 mt-0.5">
                 <MapPin className="w-3 h-3 text-slate-400" /> {doctor.room} ({doctor.floor})
               </p>
             </div>
@@ -131,7 +131,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
           </div>
 
           <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
-            <span className="text-[11px] text-slate-500">
+            <span className="text-xs text-slate-500">
               Sisa Kuota: <strong>{doctor.quotaAvailable} Pasien</strong>
             </span>
             <div className="space-x-2">

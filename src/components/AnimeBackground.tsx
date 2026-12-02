@@ -80,7 +80,7 @@ export const AnimeBackground: React.FC = () => {
             >
               {isCross ? (
                 <span
-                  className={`text-[11px] font-mono font-bold leading-none select-none ${
+                  className={`text-xs font-mono font-bold leading-none select-none ${
                     isRed ? 'text-[#E11D48]' : 'text-slate-400'
                   }`}
                 >

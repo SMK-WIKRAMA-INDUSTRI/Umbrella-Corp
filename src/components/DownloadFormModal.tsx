@@ -46,24 +46,24 @@ export const DownloadFormModal: React.FC<DownloadFormModalProps> = ({ isOpen, on
                 <UmbrellaLogo size={32} />
                 <div>
                   <h4 className="font-bold text-sm tracking-tight text-slate-900">PT UMBRELLA CORP HEALTHCARE</h4>
-                  <p className="text-[10px] text-slate-600">RS Umbrella Care & Advanced Diagnostic Center</p>
-                  <p className="text-[9px] text-slate-500">{HOSPITAL_METADATA.address}</p>
+                  <p className="text-xs text-slate-600">RS Umbrella Care & Advanced Diagnostic Center</p>
+                  <p className="text-xs text-slate-500">{HOSPITAL_METADATA.address}</p>
                 </div>
               </div>
               <div className="text-right">
-                <span className="font-mono text-[9px] bg-slate-100 px-2 py-0.5 border border-slate-300 font-bold block">
+                <span className="font-mono text-xs bg-slate-100 px-2 py-0.5 border border-slate-300 font-bold block">
                   FORM-ADM-2026-V1
                 </span>
-                <span className="text-[9px] text-emerald-700 font-semibold">KARS PARIPURNA</span>
+                <span className="text-xs text-emerald-700 font-semibold">KARS PARIPURNA</span>
               </div>
             </div>
 
             {/* Document Title */}
             <div className="text-center py-1">
-              <h5 className="font-bold text-xs uppercase tracking-wide text-slate-900 underline">
+              <h5 className="font-bold text-sm uppercase tracking-wide text-slate-900 underline">
                 SURAT PERMOHONAN RAWAT INAP & PERSETUJUAN ADMISI (GENERAL CONSENT)
               </h5>
-              <p className="text-[10px] text-slate-500">Nomor Registrasi: REG-UMB/INP/20261117-009</p>
+              <p className="text-xs text-slate-500">Nomor Registrasi: REG-UMB/INP/20261117-009</p>
             </div>
 
             {/* Form Fields Simulation */}
@@ -90,7 +90,7 @@ export const DownloadFormModal: React.FC<DownloadFormModalProps> = ({ isOpen, on
               </div>
             </div>
 
-            <div className="text-[10px] text-slate-600 leading-relaxed border-t border-slate-200 pt-2">
+            <div className="text-xs text-slate-600 leading-relaxed border-t border-slate-200 pt-2">
               <p className="font-semibold mb-1">Pernyataan Pasien / Penanggung Jawab:</p>
               <p>
                 1. Bersedia mematuhi tata tertib jam besuk RS Umbrella (Maksimal 2 orang bergantian).<br />
@@ -100,7 +100,7 @@ export const DownloadFormModal: React.FC<DownloadFormModalProps> = ({ isOpen, on
             </div>
 
             {/* Signature Area */}
-            <div className="grid grid-cols-2 pt-4 text-center text-[10px]">
+            <div className="grid grid-cols-2 pt-4 text-center text-xs">
               <div>
                 <p>Petugas Admisi RS Umbrella,</p>
                 <div className="h-10"></div>

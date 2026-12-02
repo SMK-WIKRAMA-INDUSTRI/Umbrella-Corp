@@ -33,7 +33,7 @@ export const EmergencyModal: React.FC<EmergencyModalProps> = ({ isOpen, onClose 
               <h3 className="text-base sm:text-lg font-bold uppercase tracking-tight">
                 Instalasi Gawat Darurat (IGD) 24 Jam
               </h3>
-              <p className="text-xs text-rose-100 font-medium">
+              <p className="text-sm text-rose-100 font-medium">
                 RS Umbrella Care • Triase Resusitasi Cepat
               </p>
             </div>

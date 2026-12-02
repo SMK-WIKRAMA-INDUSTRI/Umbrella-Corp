@@ -242,20 +242,20 @@ export const InputDock: React.FC<InputDockProps> = ({
 
             {/* Dynamic Status / Visual Indicator */}
             {isListening && (
-              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11.5px] font-medium bg-rose-50 text-rose-600 border border-rose-200 animate-pulse">
+              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium bg-rose-50 text-rose-600 border border-rose-200 animate-pulse">
                 <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping"></span>
                 Mendengarkan... (Klik mic bila selesai)
               </span>
             )}
 
             {isTranscribing && (
-              <span className="text-[11.5px] text-rose-600 font-medium animate-pulse">
+              <span className="text-xs text-rose-600 font-medium animate-pulse">
                 Mentranskripsi suara (Deepgram AI)...
               </span>
             )}
 
             {sttMessage && !isListening && !isTranscribing && (
-              <span className="text-[11.5px] text-amber-600 font-medium">
+              <span className="text-xs text-amber-600 font-medium">
                 {sttMessage}
               </span>
             )}
@@ -270,7 +270,7 @@ export const InputDock: React.FC<InputDockProps> = ({
 
           {/* Right: Shortcut Hint & Send Button */}
           <div className="flex items-center space-x-3">
-            <span className="hidden sm:inline text-[11.5px] text-[#94A3B8]">
+            <span className="hidden sm:inline text-xs text-[#94A3B8]">
               Shift + Enter untuk baris baru
             </span>
 
@@ -306,7 +306,7 @@ export const InputDock: React.FC<InputDockProps> = ({
 
       {/* Persistent Clinical Disclaimer Footer (matching screenshot) */}
       <div className="py-2.5 text-center">
-        <p className="text-[11px] sm:text-[11.5px] text-[#64748B] leading-tight select-none">
+        <p className="text-xs text-[#64748B] leading-tight select-none">
           Umbrella Hospital AI dapat membuat kesalahan. Harap konfirmasi kondisi darurat langsung dengan petugas triage IGD RS PT Umbrella Corp.
         </p>
       </div>

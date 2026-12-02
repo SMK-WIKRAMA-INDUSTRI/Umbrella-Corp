@@ -135,16 +135,16 @@ export const DoctorDirectoryModal: React.FC<DoctorDirectoryModalProps> = ({
                         </div>
                         <p className="text-xs text-[#BE123C] font-medium">{doc.specialty}</p>
                         {doc.subSpecialty && (
-                          <p className="text-[11px] text-[#64748B] line-clamp-1">{doc.subSpecialty}</p>
+                          <p className="text-xs text-[#64748B] line-clamp-1">{doc.subSpecialty}</p>
                         )}
-                        <p className="text-[10px] text-slate-400 font-mono mt-0.5">{doc.sip}</p>
+                        <p className="text-xs text-slate-400 font-mono mt-0.5">{doc.sip}</p>
                       </div>
                     </div>
 
                     {/* Status Badge */}
                     <div className="mt-3">
                       {doc.status === 'active' && (
-                        <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
                           <CheckCircle className="w-3 h-3 mr-1" /> Praktik Aktif Hari Ini
                         </span>
                       )}
@@ -155,7 +155,7 @@ export const DoctorDirectoryModal: React.FC<DoctorDirectoryModalProps> = ({
                             <span>Sedang Cuti / Berhalangan</span>
                           </div>
                           {doc.substituteDoctor && (
-                            <p className="text-[11px] text-amber-800 mt-1">
+                            <p className="text-xs text-amber-800 mt-1">
                               <strong>Dokter Pengganti:</strong> {doc.substituteDoctor} ({doc.substituteHours})
                             </p>
                           )}
@@ -180,7 +180,7 @@ export const DoctorDirectoryModal: React.FC<DoctorDirectoryModalProps> = ({
                     </div>
 
                     {/* Insurance Badges */}
-                    <div className="mt-2.5 flex items-center space-x-2 text-[11px] text-slate-500">
+                    <div className="mt-2.5 flex items-center space-x-2 text-xs text-slate-500">
                       <span className="flex items-center gap-1 text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100">
                         <Shield className="w-3 h-3" /> BPJS Diterima
                       </span>

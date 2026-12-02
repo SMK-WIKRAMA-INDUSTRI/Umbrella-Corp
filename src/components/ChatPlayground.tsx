@@ -34,6 +34,7 @@ import { stripMarkdown } from '../services/chatEngine';
 import {
   startSmartSpeechRecognition,
   startBargeInDetector,
+  forceStopAllMicrophones,
   synthesizeSpeech,
   synthesizeSpeechResponse,
   SmartSTTController,
@@ -296,6 +297,7 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
         sttControllerRef.current.cancel();
         sttControllerRef.current = null;
       }
+      forceStopAllMicrophones();
     };
   }, []);
 
@@ -628,7 +630,9 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
         return false;
       }
     } finally {
-      resumeListening();
+      if (voiceCallActiveRef.current) {
+        resumeListening();
+      }
       bargeInMonitorRef.current?.stop();
       bargeInMonitorRef.current = null;
     }
@@ -706,6 +710,8 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
   const startVoiceListening = async () => {
     if (!voiceCallActiveRef.current) return;
 
+    sttControllerRef.current?.cancel();
+    sttControllerRef.current = null;
     setVoiceCallError(null);
     try {
       const controller = await startSmartSpeechRecognition({
@@ -754,7 +760,7 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
       });
 
       if (!voiceCallActiveRef.current) {
-        controller.stop();
+        controller.cancel();
         return;
       }
       sttControllerRef.current = controller;
@@ -806,13 +812,12 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
     sttControllerRef.current?.cancel();
     sttControllerRef.current = null;
     stopVoiceAudio();
+    forceStopAllMicrophones();
     setVoiceCallPhase('ready');
   };
 
   const handleCloseVoiceCallDialog = () => {
-    if (voiceCallActiveRef.current) {
-      handleEndVoiceCall();
-    }
+    handleEndVoiceCall();
     setIsVoiceCallDialogOpen(false);
     setVoiceCallError(null);
     setVoiceCallPhase('ready');
@@ -1197,7 +1202,7 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
                 <h1 className="text-xl sm:text-[26px] font-semibold text-[#0F172A] tracking-tight leading-snug">
                   Ada yang bisa kami bantu hari ini?
                 </h1>
-                <p className="text-[13px] sm:text-sm text-slate-600 max-w-lg mx-auto font-normal leading-relaxed">
+                <p className="text-sm text-slate-600 max-w-lg mx-auto font-normal leading-relaxed">
                   Tanyakan jadwal dokter spesialis, kamar rawat inap, ketentuan rujukan BPJS, atau layanan IGD RS Umbrella.
                 </p>
               </div>
@@ -1233,13 +1238,13 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
                           <CardIcon className="w-4 h-4" strokeWidth={1.75} />
                         </div>
                         <div className="min-w-0">
-                          <div className="text-[11px] font-medium text-[#E11D48] leading-tight mb-0.5">
+                          <div className="text-xs font-medium text-[#E11D48] leading-tight mb-0.5">
                             {item.badge}
                           </div>
-                          <h3 className="font-semibold text-[13px] text-[#0F172A] truncate">
+                          <h3 className="font-semibold text-sm text-[#0F172A] truncate">
                             {item.title}
                           </h3>
-                          <p className="text-xs text-slate-500 truncate mt-0.5">
+                          <p className="text-sm text-slate-500 truncate mt-0.5">
                             {item.desc}
                           </p>
                         </div>
@@ -1281,7 +1286,7 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
                           <User className="w-4 h-4 text-slate-600" />
                         </div>
                       </div>
-                      <span className="text-[10.5px] text-slate-400 mt-1 mr-9 px-1">
+                      <span className="text-xs text-slate-400 mt-1 mr-9 px-1">
                         {m.timestamp}
                       </span>
                     </div>
@@ -1314,7 +1319,7 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
                           <span className="font-semibold text-xs sm:text-sm text-[#0F172A] truncate">
                             Umbrella AI Assistant
                           </span>
-                          <span className="text-[11px] text-slate-400 tabular-nums whitespace-nowrap shrink-0">{m.timestamp}</span>
+                          <span className="text-xs text-slate-400 tabular-nums whitespace-nowrap shrink-0">{m.timestamp}</span>
                         </div>
 
                         {/* Tombol Suara (Text-to-Speech) */}
@@ -1329,12 +1334,12 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
                           {isSpeaking ? (
                             <>
                               <VolumeX className="w-3.5 h-3.5" strokeWidth={1.75} />
-                              <span className="text-[11px]">Berhenti</span>
+                              <span className="text-xs">Berhenti</span>
                             </>
                           ) : (
                             <>
                               <Volume2 className="w-3.5 h-3.5" strokeWidth={1.75} />
-                              <span className="text-[11px] hidden sm:inline">Bacakan</span>
+                              <span className="text-xs hidden sm:inline">Bacakan</span>
                             </>
                           )}
                         </button>
@@ -1377,13 +1382,13 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
                                     <CardIcon className="w-4 h-4" strokeWidth={1.75} />
                                   </div>
                                   <div className="min-w-0">
-                                    <div className="text-[11px] font-medium text-[#E11D48] leading-tight mb-0.5 truncate">
+                                    <div className="text-xs font-medium text-[#E11D48] leading-tight mb-0.5 truncate">
                                       {card.badge}
                                     </div>
                                     <div className="font-semibold text-xs text-[#0F172A] truncate">
                                       {card.title}
                                     </div>
-                                    <div className="text-[11px] text-slate-500 truncate">
+                                    <div className="text-xs text-slate-500 truncate">
                                       {card.subtitle}
                                     </div>
                                   </div>
@@ -1424,7 +1429,7 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
 
                       {/* Action Bar Bawah Pesan AI */}
                       {!m.isError && (
-                        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 px-1">
+                        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400 px-1">
                           <div className="flex items-center space-x-3">
                             {/* Tombol Salin */}
                             <button
@@ -1495,7 +1500,7 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
                   <div className="flex-1">
                     <div className="flex items-center space-x-2 pb-1.5 px-0.5">
                       <span className="font-bold text-xs text-[#0F172A]">Umbrella AI Assistant</span>
-                      <span className="text-[10.5px] font-medium text-slate-400">Sedang memproses...</span>
+                      <span className="text-xs font-medium text-slate-400">Sedang memproses...</span>
                     </div>
                     <div className="inline-flex items-center space-x-3 bg-white px-4 py-3 rounded-2xl rounded-tl-xs border border-[#E2E8F0] shadow-sm">
                       <div className="flex items-center space-x-1.5">
@@ -1595,7 +1600,7 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
                 <button
                   type="button"
                   onClick={toggleSpeechRecognition}
-                  className="text-[11px] font-bold text-rose-600 hover:text-rose-700 underline"
+                  className="text-xs font-bold text-rose-600 hover:text-rose-700 underline"
                 >
                   Selesai
                 </button>
@@ -1712,7 +1717,7 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
           </form>
 
           {/* Petunjuk & Catatan Kaki */}
-          <div className="flex items-center justify-center sm:justify-between gap-2 text-[11px] text-slate-400 px-1">
+          <div className="flex items-center justify-center sm:justify-between gap-2 text-xs text-slate-400 px-1">
             <span className="hidden sm:inline">
               Tekan <kbd className="px-1.5 py-0.5 rounded bg-slate-100 border border-[#E2E8F0] text-slate-600 font-mono">Enter</kbd> untuk kirim, <kbd className="px-1.5 py-0.5 rounded bg-slate-100 border border-[#E2E8F0] text-slate-600 font-mono">Shift + Enter</kbd> untuk baris baru
             </span>
@@ -1742,7 +1747,7 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
                   <h2 id="voice-call-title" className="text-sm font-semibold text-[#0F172A]">
                     Dewi • Customer Service
                   </h2>
-                  <p className="text-xs text-[#64748B]">RS PT Umbrella Corp</p>
+                  <p className="text-sm text-[#64748B]">RS PT Umbrella Corp</p>
                 </div>
               </div>
 
@@ -1868,7 +1873,7 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
                 )}
               </div>
 
-              <p className="mt-5 text-[11px] text-[#64748B]">
+              <p className="mt-5 text-xs text-[#64748B]">
                 Layanan suara otomatis RS Umbrella. Hindari menyebut NIK atau data sensitif.
               </p>
             </div>

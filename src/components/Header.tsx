@@ -106,7 +106,7 @@ export const Header: React.FC<HeaderProps> = ({
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#E11D48] opacity-75"></span>
               <span className="relative inline-flex rounded-full h-2 w-2 bg-[#E11D48]"></span>
             </span>
-            <span className="text-[11px] font-medium tracking-wide text-[#64748B] uppercase">
+            <span className="text-xs font-medium tracking-wide text-[#64748B] uppercase">
               LAYANAN PASIEN TERENKRIPSI • RS UMBRELLA CARE
             </span>
           </div>
@@ -194,7 +194,7 @@ export const Header: React.FC<HeaderProps> = ({
                     <span className="flex items-center gap-1 text-[#BE123C]">
                       <Sparkles className="w-3.5 h-3.5" /> Gemini AI Engine
                     </span>
-                    <span className="text-[10px] bg-emerald-50 text-emerald-700 border border-emerald-200 px-1.5 py-0.2 rounded font-mono">
+                    <span className="text-xs bg-emerald-50 text-emerald-700 border border-emerald-200 px-1.5 py-0.2 rounded font-mono">
                       Connected
                     </span>
                   </div>
@@ -211,20 +211,20 @@ export const Header: React.FC<HeaderProps> = ({
                       <div className="flex justify-end space-x-1">
                         <button
                           onClick={() => setIsEditingKey(false)}
-                          className="px-2 py-0.5 text-[11px] text-slate-500 hover:text-slate-800"
+                          className="px-2 py-0.5 text-xs text-slate-500 hover:text-slate-800"
                         >
                           Batal
                         </button>
                         <button
                           onClick={handleSaveKey}
-                          className="px-2.5 py-0.5 text-[11px] bg-[#E11D48] text-white font-medium rounded"
+                          className="px-2.5 py-0.5 text-xs bg-[#E11D48] text-white font-medium rounded"
                         >
                           Simpan
                         </button>
                       </div>
                     </div>
                   ) : (
-                    <div className="flex items-center justify-between text-[11px] text-slate-500 bg-slate-50 p-1.5 rounded">
+                    <div className="flex items-center justify-between text-xs text-slate-500 bg-slate-50 p-1.5 rounded">
                       <span className="font-mono truncate max-w-[170px]">
                         {apiKey ? `${apiKey.slice(0, 10)}...${apiKey.slice(-6)}` : 'Belum diatur'}
                       </span>

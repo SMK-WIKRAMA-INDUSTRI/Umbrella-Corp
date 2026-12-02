@@ -21,6 +21,43 @@ export interface SmartSTTController {
   resume?: () => void;
 }
 
+// Registry global untuk mematikan seluruh track mikrofon & SpeechRecognition secara instan
+const activeMicStreams = new Set<MediaStream>();
+const activeSpeechRecognitions = new Set<any>();
+const activeAudioContexts = new Set<AudioContext>();
+let globalCancelEpoch = 0;
+
+export function forceStopAllMicrophones(): void {
+  globalCancelEpoch++;
+  for (const rec of activeSpeechRecognitions) {
+    try {
+      rec.onstart = null;
+      rec.onresult = null;
+      rec.onspeechend = null;
+      rec.onend = null;
+      rec.onerror = null;
+      rec.abort();
+    } catch (_) {}
+  }
+  activeSpeechRecognitions.clear();
+
+  for (const stream of activeMicStreams) {
+    try {
+      stream.getTracks().forEach((track) => track.stop());
+    } catch (_) {}
+  }
+  activeMicStreams.clear();
+
+  for (const ctx of activeAudioContexts) {
+    try {
+      if (ctx.state !== 'closed') {
+        ctx.close();
+      }
+    } catch (_) {}
+  }
+  activeAudioContexts.clear();
+}
+
 /**
  * Mendapatkan mimeType audio perekaman terbaik yang didukung browser.
  */
@@ -149,12 +186,15 @@ export async function synthesizeSpeech(text: string): Promise<Blob> {
  * dan teks langsung masuk ke input textarea.
  */
 export async function startSmartSpeechRecognition(options: SmartSTTOptions): Promise<SmartSTTController> {
+  const startEpoch = globalCancelEpoch;
   let active = true;
+  let cancelled = false;
   let recognitionInstance: any = null;
   let mediaStream: MediaStream | null = null;
   let audioContext: AudioContext | null = null;
   let silenceTimeout: any = null;
   let hasUserSpoken = false;
+  let fallbackController: SmartSTTController | null = null;
 
   const cleanup = () => {
     active = false;
@@ -163,18 +203,28 @@ export async function startSmartSpeechRecognition(options: SmartSTTOptions): Pro
       silenceTimeout = null;
     }
     if (recognitionInstance) {
+      activeSpeechRecognitions.delete(recognitionInstance);
       try {
+        recognitionInstance.onstart = null;
+        recognitionInstance.onresult = null;
+        recognitionInstance.onspeechend = null;
+        recognitionInstance.onend = null;
+        recognitionInstance.onerror = null;
         recognitionInstance.abort();
       } catch (_) {}
       recognitionInstance = null;
     }
-    if (audioContext && audioContext.state !== 'closed') {
-      try {
-        audioContext.close();
-      } catch (_) {}
+    if (audioContext) {
+      activeAudioContexts.delete(audioContext);
+      if (audioContext.state !== 'closed') {
+        try {
+          audioContext.close();
+        } catch (_) {}
+      }
       audioContext = null;
     }
     if (mediaStream) {
+      activeMicStreams.delete(mediaStream);
       mediaStream.getTracks().forEach((track) => track.stop());
       mediaStream = null;
     }
@@ -193,6 +243,7 @@ export async function startSmartSpeechRecognition(options: SmartSTTOptions): Pro
     try {
       const rec = new SpeechRecognitionClass();
       recognitionInstance = rec;
+      activeSpeechRecognitions.add(rec);
       rec.lang = 'id-ID';
       rec.continuous = false; // Berhenti otomatis begitu jeda bicara selesai!
       rec.interimResults = true; // Kata-kata langsung muncul real-time saat bicara
@@ -256,10 +307,23 @@ export async function startSmartSpeechRecognition(options: SmartSTTOptions): Pro
           return;
         }
 
+        // Jika dibatalkan atau di-abort, jangan fallback ke mikrofon lagi
+        if (cancelled || event.error === 'aborted') {
+          cleanup();
+          options.onStateChange('idle');
+          return;
+        }
+
         // Jika Web Speech API mengalami kendala (misal network no-speech), coba Deepgram VAD
         if (!hasUserSpoken) {
           cleanup();
-          fallbackToDeepgramWithVAD();
+          void fallbackToDeepgramWithVAD().then((ctrl) => {
+            if (cancelled) {
+              ctrl.cancel();
+            } else {
+              fallbackController = ctrl;
+            }
+          });
         } else {
           cleanup();
           options.onStateChange('idle');
@@ -270,6 +334,10 @@ export async function startSmartSpeechRecognition(options: SmartSTTOptions): Pro
 
       return {
         stop: () => {
+          if (fallbackController) {
+            fallbackController.stop();
+            return;
+          }
           if (recognitionInstance) {
             try {
               recognitionInstance.stop();
@@ -279,18 +347,29 @@ export async function startSmartSpeechRecognition(options: SmartSTTOptions): Pro
           options.onStateChange('idle');
         },
         cancel: () => {
+          cancelled = true;
+          if (fallbackController) {
+            fallbackController.cancel();
+            fallbackController = null;
+          }
           cleanup();
           options.onStateChange('idle');
         },
-        isListening: () => active,
+        isListening: () => (fallbackController ? fallbackController.isListening() : active),
         pause: () => {
+          if (fallbackController?.pause) {
+            fallbackController.pause();
+            return;
+          }
           if (recognitionInstance) {
             try {
               recognitionInstance.stop();
             } catch (_) {}
           }
         },
-        resume: () => {},
+        resume: () => {
+          fallbackController?.resume?.();
+        },
       };
     } catch (e) {
       console.warn('Gagal menginisialisasi Web Speech API, fallback ke Deepgram VAD:', e);
@@ -310,7 +389,18 @@ export async function startSmartSpeechRecognition(options: SmartSTTOptions): Pro
         },
       });
 
+      if (cancelled || startEpoch !== globalCancelEpoch) {
+        stream.getTracks().forEach((track) => track.stop());
+        return {
+          stop: () => {},
+          cancel: () => {},
+          isListening: () => false,
+        };
+      }
+
+      active = true;
       mediaStream = stream;
+      activeMicStreams.add(stream);
       const audioChunks: Blob[] = [];
       const mimeType = getSupportedAudioMimeType();
       const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
@@ -320,6 +410,7 @@ export async function startSmartSpeechRecognition(options: SmartSTTOptions): Pro
         const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
         if (AudioCtx) {
           audioContext = new AudioCtx();
+          activeAudioContexts.add(audioContext);
           const source = audioContext.createMediaStreamSource(stream);
           const analyser = audioContext.createAnalyser();
           analyser.fftSize = 512;
@@ -419,6 +510,7 @@ export async function startSmartSpeechRecognition(options: SmartSTTOptions): Pro
           cleanup();
         },
         cancel: () => {
+          cancelled = true;
           aborted = true;
           if (recorder.state === 'recording') {
             recorder.stop();
@@ -468,6 +560,7 @@ export async function startSmartSpeechRecognition(options: SmartSTTOptions): Pro
 export async function startBargeInDetector(
   onBargeIn: () => void,
 ): Promise<{ stop: () => void }> {
+  const startEpoch = globalCancelEpoch;
   let active = true;
   let stream: MediaStream | null = null;
   let audioCtx: AudioContext | null = null;
@@ -480,13 +573,17 @@ export async function startBargeInDetector(
       cancelAnimationFrame(rafId);
       rafId = null;
     }
-    if (audioCtx && audioCtx.state !== 'closed') {
-      try {
-        audioCtx.close();
-      } catch (_) {}
+    if (audioCtx) {
+      activeAudioContexts.delete(audioCtx);
+      if (audioCtx.state !== 'closed') {
+        try {
+          audioCtx.close();
+        } catch (_) {}
+      }
       audioCtx = null;
     }
     if (stream) {
+      activeMicStreams.delete(stream);
       stream.getTracks().forEach((t) => t.stop());
       stream = null;
     }
@@ -501,10 +598,13 @@ export async function startBargeInDetector(
       },
     });
 
-    if (!active) {
+    if (!active || startEpoch !== globalCancelEpoch) {
+      stream.getTracks().forEach((t) => t.stop());
+      stream = null;
       stop();
       return { stop };
     }
+    activeMicStreams.add(stream);
 
     const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
     if (!AudioCtx) {
@@ -513,6 +613,7 @@ export async function startBargeInDetector(
     }
 
     audioCtx = new AudioCtx();
+    activeAudioContexts.add(audioCtx);
     const source = audioCtx.createMediaStreamSource(stream);
     const analyser = audioCtx.createAnalyser();
     analyser.fftSize = 512;

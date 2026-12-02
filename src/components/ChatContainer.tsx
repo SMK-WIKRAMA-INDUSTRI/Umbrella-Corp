@@ -70,7 +70,7 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
               </div>
 
               {/* Timestamp + Sent status (e.g. 10:43 WIB • Terkirim) */}
-              <div className="mt-1 text-[11.5px] text-[#64748B] pr-1 flex items-center space-x-1 select-none">
+              <div className="mt-1 text-xs text-[#64748B] pr-1 flex items-center space-x-1 select-none">
                 <span>{msg.timestamp}</span>
                 {msg.statusText && (
                   <>
@@ -97,7 +97,7 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
                 <span className="font-semibold text-[14px] text-[#0F172A] tracking-tight">
                   {msg.senderName || 'Umbrella Hospital Assistant'}
                 </span>
-                <span className="text-[11.5px] text-[#64748B] font-normal">
+                <span className="text-xs text-[#64748B] font-normal">
                   {msg.timestamp}
                 </span>
               </div>

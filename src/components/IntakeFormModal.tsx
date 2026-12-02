@@ -52,7 +52,7 @@ export const IntakeFormModal: React.FC<IntakeFormModalProps> = ({
               <h3 className="text-base sm:text-lg font-bold text-[#0F172A]">
                 Form Intake Triase Medis Pasien
               </h3>
-              <p className="text-xs text-[#64748B]">
+              <p className="text-sm text-[#64748B]">
                 Ringkasan Keluhan Terstandar untuk Dokter Poliklinik RS Umbrella
               </p>
             </div>

@@ -64,11 +64,11 @@ export const LiveHandoverModal: React.FC<LiveHandoverModalProps> = ({
             <div>
               <div className="flex items-center space-x-1.5">
                 <h4 className="font-semibold text-sm text-[#0F172A]">Ners Rina, S.Kep</h4>
-                <span className="text-[10px] bg-rose-100 text-[#BE123C] px-1.5 py-0.5 rounded font-medium">
+                <span className="text-xs bg-rose-100 text-[#BE123C] px-1.5 py-0.5 rounded font-medium">
                   Koordinator Admisi RS
                 </span>
               </div>
-              <p className="text-xs text-[#64748B]">Sesi Eskalasi Aktif • Terhubung Langsung</p>
+              <p className="text-sm text-[#64748B]">Sesi Eskalasi Aktif • Terhubung Langsung</p>
             </div>
           </div>
           <button
@@ -80,7 +80,7 @@ export const LiveHandoverModal: React.FC<LiveHandoverModalProps> = ({
         </div>
 
         {/* Forwarded Context Banner */}
-        <div className="bg-slate-100/80 px-4 py-2 border-b border-slate-200 text-[11px] text-slate-600 flex items-center justify-between">
+        <div className="bg-slate-100/80 px-4 py-2 border-b border-slate-200 text-xs text-slate-600 flex items-center justify-between">
           <span className="truncate">
             <strong>Riwayat Teruskan:</strong> {chatSummary || 'Pertanyaan Ketersediaan Kamar VIP & IGD'}
           </span>
@@ -105,7 +105,7 @@ export const LiveHandoverModal: React.FC<LiveHandoverModalProps> = ({
               >
                 {m.text}
               </div>
-              <span className="text-[10px] text-slate-400 mt-1 px-1">
+              <span className="text-xs text-slate-400 mt-1 px-1">
                 {m.time} {m.sender === 'user' ? '• Terkirim' : ''}
               </span>
             </div>

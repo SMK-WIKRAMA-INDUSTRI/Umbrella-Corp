@@ -114,7 +114,7 @@ export const RoomBookingModal: React.FC<RoomBookingModalProps> = ({
         <div className="px-6 py-4 border-b border-[#E2E8F0] flex items-center justify-between bg-slate-50">
           <div>
             <h3 className="font-bold text-base text-[#0F172A]">Reservasi Kamar Rawat Inap</h3>
-            <p className="text-xs text-[#64748B]">Data dicatat ke sistem RS Umbrella</p>
+            <p className="text-sm text-[#64748B]">Data dicatat ke sistem RS Umbrella</p>
           </div>
           <button onClick={handleClose} className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200 transition-colors">
             <X className="w-5 h-5" />
@@ -176,7 +176,7 @@ export const RoomBookingModal: React.FC<RoomBookingModalProps> = ({
             </div>
 
             <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
-              <span className="text-[11px] text-slate-500">
+              <span className="text-xs text-slate-500">
                 Estimasi total: <strong>Rp {total.toLocaleString('id-ID')}</strong>
               </span>
               <div className="space-x-2">
@@ -210,7 +210,7 @@ export const RoomBookingModal: React.FC<RoomBookingModalProps> = ({
               <p><strong>Total Estimasi:</strong> Rp {receipt.totalAmount.toLocaleString('id-ID')}</p>
               <p><strong>Waktu:</strong> {receipt.createdAt}</p>
             </div>
-            <p className="text-[11px] text-slate-500">
+            <p className="text-xs text-slate-500">
               Simpan struk ini. Konfirmasi ketersediaan dan penempatan kamar akan dilakukan oleh petugas RS.
             </p>
             <div className="flex items-center justify-end gap-2">

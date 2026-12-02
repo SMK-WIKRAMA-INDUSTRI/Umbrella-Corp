@@ -26,7 +26,7 @@ export const LocationMapModal: React.FC<LocationMapModalProps> = ({ isOpen, onCl
             </div>
             <div>
               <h2 className="text-xl font-extrabold text-[#0F172A]">Peta Lokasi & Jaringan Pasien</h2>
-              <p className="text-xs text-slate-500 mt-0.5">Navigasi ruangan rumah sakit dan sebaran testimoni global</p>
+              <p className="text-sm text-slate-500 mt-0.5">Navigasi ruangan rumah sakit dan sebaran testimoni global</p>
             </div>
           </div>
           <button

@@ -37,7 +37,7 @@ export const BPJSNavigatorModal: React.FC<BPJSNavigatorModalProps> = ({
               <h3 className="text-base sm:text-lg font-bold text-[#0F172A]">
                 Panduan Penjaminan BPJS & Asuransi Swasta
               </h3>
-              <p className="text-xs text-[#64748B]">
+              <p className="text-sm text-[#64748B]">
                 Alur Rujukan Berjenjang, Syarat Berkas, dan 25+ Asuransi Rekanan
               </p>
             </div>
@@ -96,7 +96,7 @@ export const BPJSNavigatorModal: React.FC<BPJSNavigatorModalProps> = ({
                 </h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                   <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50">
-                    <span className="w-5 h-5 rounded-full bg-slate-900 text-white flex items-center justify-center font-bold text-[11px] mb-2">
+                    <span className="w-5 h-5 rounded-full bg-slate-900 text-white flex items-center justify-center font-bold text-xs mb-2">
                       1
                     </span>
                     <strong className="text-slate-900 block mb-1">Kunjungi Faskes 1 Terdaftar</strong>
@@ -106,7 +106,7 @@ export const BPJSNavigatorModal: React.FC<BPJSNavigatorModalProps> = ({
                   </div>
 
                   <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50">
-                    <span className="w-5 h-5 rounded-full bg-slate-900 text-white flex items-center justify-center font-bold text-[11px] mb-2">
+                    <span className="w-5 h-5 rounded-full bg-slate-900 text-white flex items-center justify-center font-bold text-xs mb-2">
                       2
                     </span>
                     <strong className="text-slate-900 block mb-1">Terbitkan Rujukan Online (PCare)</strong>
@@ -116,7 +116,7 @@ export const BPJSNavigatorModal: React.FC<BPJSNavigatorModalProps> = ({
                   </div>
 
                   <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50">
-                    <span className="w-5 h-5 rounded-full bg-slate-900 text-white flex items-center justify-center font-bold text-[11px] mb-2">
+                    <span className="w-5 h-5 rounded-full bg-slate-900 text-white flex items-center justify-center font-bold text-xs mb-2">
                       3
                     </span>
                     <strong className="text-slate-900 block mb-1">Pendaftaran Online di Bot</strong>
@@ -126,7 +126,7 @@ export const BPJSNavigatorModal: React.FC<BPJSNavigatorModalProps> = ({
                   </div>
 
                   <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50">
-                    <span className="w-5 h-5 rounded-full bg-slate-900 text-white flex items-center justify-center font-bold text-[11px] mb-2">
+                    <span className="w-5 h-5 rounded-full bg-slate-900 text-white flex items-center justify-center font-bold text-xs mb-2">
                       4
                     </span>
                     <strong className="text-slate-900 block mb-1">Fingerprint & Loket Admisi</strong>
@@ -185,11 +185,11 @@ export const BPJSNavigatorModal: React.FC<BPJSNavigatorModalProps> = ({
                 {filteredInsurance.map((ins, i) => (
                   <div key={i} className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 flex items-start justify-between">
                     <div>
-                      <h5 className="font-semibold text-xs sm:text-sm text-[#0F172A]">{ins.name}</h5>
-                      <p className="text-[11px] text-[#64748B] mt-0.5">{ins.category} • Metode: {ins.coverageMethod}</p>
-                      <p className="text-[11px] text-slate-500 mt-1">Hotline: {ins.hotline}</p>
+                      <h5 className="font-semibold text-sm text-[#0F172A]">{ins.name}</h5>
+                      <p className="text-xs text-[#64748B] mt-0.5">{ins.category} • Metode: {ins.coverageMethod}</p>
+                      <p className="text-xs text-slate-500 mt-1">Hotline: {ins.hotline}</p>
                     </div>
-                    <span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 text-[10px] font-bold rounded">
+                    <span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 text-xs font-bold rounded">
                       CASHLESS
                     </span>
                   </div>

@@ -31,7 +31,7 @@ export const CardRenderer: React.FC<CardRendererProps> = ({
             <h4 className={`font-semibold text-[#0F172A] ${seniorMode ? 'text-lg' : 'text-[14px] sm:text-[15px]'}`}>
               {bedData.title}
             </h4>
-            <span className="inline-flex items-center space-x-1.5 text-[11px] font-bold text-[#E11D48] tracking-wider uppercase">
+            <span className="inline-flex items-center space-x-1.5 text-xs font-bold text-[#E11D48] tracking-wider uppercase">
               <span className="w-1.5 h-1.5 rounded-full bg-[#E11D48] animate-ping"></span>
               <span>{bedData.badge || 'UPDATE LIVE'}</span>
             </span>
@@ -94,12 +94,12 @@ export const CardRenderer: React.FC<CardRendererProps> = ({
                 </div>
                 <div>
                   {doc.status === 'active' && (
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
                       Praktik Aktif
                     </span>
                   )}
                   {doc.status === 'on-leave' && (
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 text-amber-700 border border-amber-200">
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200">
                       Cuti (Dokter Pengganti)
                     </span>
                   )}

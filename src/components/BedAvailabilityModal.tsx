@@ -42,7 +42,7 @@ export const BedAvailabilityModal: React.FC<BedAvailabilityModalProps> = ({
               <h3 className="text-base sm:text-lg font-bold text-[#0F172A]">
                 Ketersediaan Kamar Rawat Inap & ICU
               </h3>
-              <p className="text-xs text-[#64748B]">
+              <p className="text-sm text-[#64748B]">
                 Data Real-Time SIMRS Terhubung • Total {totalAvailableBeds} Ranjang Siap Pakai
               </p>
             </div>
@@ -120,7 +120,7 @@ export const BedAvailabilityModal: React.FC<BedAvailabilityModalProps> = ({
                             {bed.roomClass}
                           </span>
                           <span
-                            className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                            className={`px-2 py-0.5 rounded text-xs font-bold uppercase ${
                               bed.liveStatus === 'Tersedia'
                                 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                                 : 'bg-amber-50 text-amber-700 border border-amber-200'
@@ -141,7 +141,7 @@ export const BedAvailabilityModal: React.FC<BedAvailabilityModalProps> = ({
 
                     {/* Progress Bar of Occupancy */}
                     <div className="mt-3">
-                      <div className="flex justify-between text-[11px] text-[#64748B] mb-1">
+                      <div className="flex justify-between text-xs text-[#64748B] mb-1">
                         <span>Terisi: {bed.occupiedBeds} / {bed.totalBeds} Bed</span>
                         <span>{occupancyPct}% Okupansi</span>
                       </div>
@@ -157,7 +157,7 @@ export const BedAvailabilityModal: React.FC<BedAvailabilityModalProps> = ({
 
                     {/* Facilities Preview */}
                     <div className="mt-3 pt-2.5 border-t border-[#F1F5F9]">
-                      <p className="text-[11px] font-semibold text-slate-700 mb-1">Fasilitas Utama:</p>
+                      <p className="text-xs font-semibold text-slate-700 mb-1">Fasilitas Utama:</p>
                       <ul className="text-xs text-[#475569] space-y-1">
                         {bed.facilities.slice(0, 3).map((f, i) => (
                           <li key={i} className="flex items-start space-x-1.5">
@@ -168,7 +168,7 @@ export const BedAvailabilityModal: React.FC<BedAvailabilityModalProps> = ({
                       </ul>
                     </div>
 
-                    <div className="mt-2 text-[11px] text-[#64748B] bg-slate-50 p-2 rounded">
+                    <div className="mt-2 text-xs text-[#64748B] bg-slate-50 p-2 rounded">
                       <strong>Ketentuan Besuk:</strong> {bed.visitorRules}
                     </div>
                   </div>

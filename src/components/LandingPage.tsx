@@ -60,9 +60,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
   const [medicalOpen, setMedicalOpen] = useState(false);
   const [locationOpen, setLocationOpen] = useState(false);
 
-  // Guard: chatbot hanya bisa diakses setelah login
+  // Guard: chatbot & navigasi hanya bisa diakses setelah login
   const openAuthForChat = () => {
     window.alert('Silakan login terlebih dahulu untuk menggunakan fitur chatbot.');
+    setAuthMode('login');
+    setAuthOpen(true);
+  };
+  const openAuthForNav = () => {
+    window.alert('Silakan login terlebih dahulu untuk mengakses menu navigasi.');
     setAuthMode('login');
     setAuthOpen(true);
   };
@@ -261,13 +266,23 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
     }
   }, [moduleFilter]);
 
-  // Daftar Menu Navigasi Utama
+  // Daftar Menu Navigasi Utama (Identik dengan Halaman Konsultasi AI)
   const navItems = [
     {
       id: 'beranda',
       label: 'Beranda',
       href: '#beranda',
       isAnchor: true,
+    },
+    {
+      id: 'chatbot',
+      label: 'Chatbot AI',
+      onClick: () => handleLaunchAssistant(),
+    },
+    {
+      id: 'rekam-medis',
+      label: 'Rekam Medis',
+      onClick: () => setMedicalOpen(true),
     },
     {
       id: 'peta-lokasi',
@@ -380,7 +395,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
                   Healthcare
                 </span>
               </div>
-              <p className="text-[11px] sm:text-[13px] text-slate-500 font-medium leading-none hidden sm:block mt-0.5 sm:mt-1 truncate">
+              <p className="text-sm text-slate-500 font-medium leading-none hidden sm:block mt-0.5 sm:mt-1 truncate">
                 Peduli Kesehatan Anda
               </p>
             </div>
@@ -420,7 +435,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
                     }}
                     href={item.href}
                     onMouseEnter={() => setHoveredNav(item.id)}
-                    onClick={() => {
+                    onClick={(e) => {
+                      if (!user) {
+                        e.preventDefault();
+                        openAuthForNav();
+                        return;
+                      }
                       setActiveNav(item.id);
                       setHoveredNav(null);
                     }}
@@ -440,6 +460,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
                   type="button"
                   onMouseEnter={() => setHoveredNav(item.id)}
                   onClick={() => {
+                    if (!user) {
+                      openAuthForNav();
+                      return;
+                    }
                     setActiveNav(item.id);
                     setHoveredNav(null);
                     item.onClick?.();
@@ -534,10 +558,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
 
               {/* Header Info Singkat di Menu Mobile */}
               <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
                   Navigasi Layanan Medis
                 </span>
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#E11D48] bg-rose-50 px-2.5 py-1 rounded-full border border-rose-200 whitespace-nowrap shrink-0">
+                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#E11D48] bg-rose-50 px-2.5 py-1 rounded-full border border-rose-200 whitespace-nowrap shrink-0">
                   <span className="w-1.5 h-1.5 rounded-full bg-[#E11D48] animate-pulse"></span>
                   Sistem AI Aktif
                 </span>
@@ -551,8 +575,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
                     <button
                       key={item.id}
                       onClick={() => {
-                        setActiveNav(item.id);
                         setIsMobileMenuOpen(false);
+                        if (!user) {
+                          openAuthForNav();
+                          return;
+                        }
+                        setActiveNav(item.id);
                         if (item.isAnchor) {
                           window.location.hash = item.href || '#';
                         } else {
@@ -568,7 +596,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
                       <span>{item.label}</span>
                       {item.id === 'chatbot' ? (
                         <span
-                          className={`text-[10px] px-2.5 py-0.5 rounded-full font-bold whitespace-nowrap ${
+                          className={`text-xs px-2.5 py-0.5 rounded-full font-bold whitespace-nowrap ${
                             isActive ? 'bg-white text-[#E11D48]' : 'bg-rose-100 text-[#E11D48]'
                           }`}
                         >
@@ -578,7 +606,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
                         <span className="text-xs opacity-75 whitespace-nowrap">Utama</span>
                       ) : (
                         <span
-                          className={`text-[10px] px-2.5 py-0.5 rounded-full font-medium whitespace-nowrap ${
+                          className={`text-xs px-2.5 py-0.5 rounded-full font-medium whitespace-nowrap ${
                             isActive ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-600'
                           }`}
                         >
@@ -639,7 +667,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
               <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-left text-xs text-slate-700 flex items-center justify-between gap-2.5">
                 <div className="min-w-0">
                   <div className="font-bold text-[#BE123C] leading-snug">Hotline IGD Darurat: (021) 8065-9911</div>
-                  <div className="text-[11px] text-slate-600 mt-0.5">Ambulans Siaga 24 Jam: 119</div>
+                  <div className="text-xs text-slate-600 mt-0.5">Ambulans Siaga 24 Jam: 119</div>
                 </div>
                 <a
                   href="tel:02180659911"
@@ -668,20 +696,20 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
 
         {/* Header Bagian: Terpusat, Elegan, Interaktif */}
         <div className="text-center max-w-3xl mx-auto mb-8 sm:mb-12 space-y-3">
-          <span className="text-[11px] sm:text-xs font-bold text-[#E11D48] tracking-widest uppercase inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-rose-50 border border-rose-200">
+          <span className="text-xs font-bold text-[#E11D48] tracking-widest uppercase inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-rose-50 border border-rose-200">
             <span className="w-1.5 h-1.5 rounded-full bg-[#E11D48] animate-pulse"></span>
             PUSAT INTERAKTIF PASIEN &amp; RS UMBRELLA
           </span>
           <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight text-[#0F172A] leading-tight">
             Eksplorasi Fasilitas &amp; Simulasi Pasien
           </h2>
-          <p className="text-[13.5px] sm:text-base text-slate-600 leading-relaxed font-normal">
+          <p className="text-sm sm:text-base text-slate-600 leading-relaxed font-normal">
             Bukan sekadar daftar informasi statis—gunakan simulator interaktif kami untuk menghitung estimasi biaya rawat inap VIP, memeriksa jadwal dokter spesialis siaga hari ini, menguji kesiapan berkas BPJS, hingga meninjau direktori denah tiap lantai gedung kami.
           </p>
         </div>
 
         {/* Tab Navigasi Interaktif (4 Tab Berbasis Warna Merah, Putih, Hitam) */}
-        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center justify-center gap-2 sm:gap-3 mb-8 sm:mb-10 p-1.5 bg-slate-100/90 rounded-2xl max-w-3xl mx-auto border border-slate-200 shadow-inner">
+        <div className="grid grid-cols-2 sm:flex sm:w-fit sm:flex-wrap items-center justify-center gap-2 sm:gap-3 mb-8 sm:mb-10 p-1.5 bg-slate-100/90 rounded-2xl mx-auto border border-slate-200 shadow-inner">
           <button
             onClick={() => setHubTab('calculator')}
             className={`flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 px-3 sm:px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all duration-200 min-h-[42px] ${
@@ -743,7 +771,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
                     <Bed className="w-5 h-5 sm:w-6 sm:h-6 text-[#E11D48] shrink-0 mt-0.5 sm:mt-0" />
                     <span>Simulasi Tarif Rawat Inap &amp; Ketersediaan Ranjang</span>
                   </h3>
-                  <p className="text-xs sm:text-sm text-slate-500 font-normal leading-relaxed">
+                  <p className="text-sm text-slate-500 font-normal leading-relaxed">
                     Pilih tipe paviliun, jumlah malam rawat inap, serta fasilitas pendamping untuk mendapatkan rincian estimasi biaya transparan.
                   </p>
                 </div>
@@ -768,12 +796,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
                     >
                       <div className="flex items-center justify-between gap-2 mb-1">
                         <span className="font-extrabold text-sm text-[#0F172A]">VIP Aster</span>
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#E11D48] text-white whitespace-nowrap shrink-0">
+                        <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-[#E11D48] text-white whitespace-nowrap shrink-0">
                           4 Bed
                         </span>
                       </div>
                       <p className="text-xs text-slate-500 mb-2">Lantai 4 Gedung Utama</p>
-                      <p className="text-xs font-black text-[#E11D48] whitespace-nowrap">Rp 1.650.000 <span className="font-normal text-[11px] text-slate-500">/malam</span></p>
+                      <p className="text-xs font-black text-[#E11D48] whitespace-nowrap">Rp 1.650.000 <span className="font-normal text-xs text-slate-500">/malam</span></p>
                     </button>
 
                     <button
@@ -790,12 +818,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
                     >
                       <div className="flex items-center justify-between gap-2 mb-1">
                         <span className="font-extrabold text-sm text-[#0F172A]">VIP Melati</span>
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#E11D48] text-white whitespace-nowrap shrink-0">
+                        <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-[#E11D48] text-white whitespace-nowrap shrink-0">
                           2 Bed
                         </span>
                       </div>
                       <p className="text-xs text-slate-500 mb-2">Lantai 4 Wing Timur</p>
-                      <p className="text-xs font-black text-[#E11D48] whitespace-nowrap">Rp 1.650.000 <span className="font-normal text-[11px] text-slate-500">/malam</span></p>
+                      <p className="text-xs font-black text-[#E11D48] whitespace-nowrap">Rp 1.650.000 <span className="font-normal text-xs text-slate-500">/malam</span></p>
                     </button>
 
                     <button
@@ -812,12 +840,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
                     >
                       <div className="flex items-center justify-between gap-2 mb-1">
                         <span className="font-extrabold text-sm text-[#0F172A]">VVIP Aster Suite</span>
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#0F172A] text-white whitespace-nowrap shrink-0">
+                        <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-[#0F172A] text-white whitespace-nowrap shrink-0">
                           2 Suite
                         </span>
                       </div>
                       <p className="text-xs text-slate-500 mb-2">Lantai 5 Penthouse</p>
-                      <p className="text-xs font-black text-[#E11D48] whitespace-nowrap">Rp 2.850.000 <span className="font-normal text-[11px] text-slate-500">/malam</span></p>
+                      <p className="text-xs font-black text-[#E11D48] whitespace-nowrap">Rp 2.850.000 <span className="font-normal text-xs text-slate-500">/malam</span></p>
                     </button>
                   </div>
                 </div>
@@ -885,7 +913,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
                         />
                         <div className="min-w-0">
                           <p className="text-[13px] sm:text-xs font-bold text-[#0F172A] leading-snug">Ekstra Sofa Bed &amp; Selimut Pasien</p>
-                          <p className="text-xs sm:text-[11px] text-slate-500 leading-relaxed mt-0.5">Kenyamanan ekstra untuk 1 orang anggota keluarga penunggu</p>
+                          <p className="text-xs text-slate-500 leading-relaxed mt-0.5">Kenyamanan ekstra untuk 1 orang anggota keluarga penunggu</p>
                         </div>
                       </div>
                       <span className="text-xs font-extrabold text-[#E11D48] sm:text-slate-700 bg-rose-50 sm:bg-transparent px-2.5 py-1 sm:p-0 rounded-lg border border-rose-200/70 sm:border-0 self-start sm:self-auto ml-7 sm:ml-0 whitespace-nowrap shrink-0">
@@ -903,7 +931,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
                         />
                         <div className="min-w-0">
                           <p className="text-[13px] sm:text-xs font-bold text-[#0F172A] leading-snug">Paket Nutrisi Gourmet Keluarga</p>
-                          <p className="text-xs sm:text-[11px] text-slate-500 leading-relaxed mt-0.5">Menu makanan lezat racikan Chef RS untuk 1 orang penunggu (3x makan)</p>
+                          <p className="text-xs text-slate-500 leading-relaxed mt-0.5">Menu makanan lezat racikan Chef RS untuk 1 orang penunggu (3x makan)</p>
                         </div>
                       </div>
                       <span className="text-xs font-extrabold text-[#E11D48] sm:text-slate-700 bg-rose-50 sm:bg-transparent px-2.5 py-1 sm:p-0 rounded-lg border border-rose-200/70 sm:border-0 self-start sm:self-auto ml-7 sm:ml-0 whitespace-nowrap shrink-0">
@@ -921,7 +949,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
                         />
                         <div className="min-w-0">
                           <p className="text-[13px] sm:text-xs font-bold text-[#0F172A] leading-snug">Butler Medis Pribadi 24 Jam</p>
-                          <p className="text-xs sm:text-[11px] text-slate-500 leading-relaxed mt-0.5">Pendampingan khusus pengurusan admisi, resep obat, &amp; logistik kamar</p>
+                          <p className="text-xs text-slate-500 leading-relaxed mt-0.5">Pendampingan khusus pengurusan admisi, resep obat, &amp; logistik kamar</p>
                         </div>
                       </div>
                       <span className="text-xs font-extrabold text-[#E11D48] sm:text-slate-700 bg-rose-50 sm:bg-transparent px-2.5 py-1 sm:p-0 rounded-lg border border-rose-200/70 sm:border-0 self-start sm:self-auto ml-7 sm:ml-0 whitespace-nowrap shrink-0">
@@ -965,10 +993,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
                 {/* Visualisasi Ranjang Kamar yang Siap Huni */}
                 <div>
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 mb-2.5">
-                    <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                    <h4 className="text-sm font-bold uppercase tracking-wider text-slate-700">
                       Visualisasi Ranjang Siap Huni:
                     </h4>
-                    <span className="text-[11px] font-bold text-[#E11D48] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0">
+                    <span className="text-xs font-bold text-[#E11D48] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0">
                       <span className="w-2 h-2 rounded-full bg-[#E11D48] animate-ping"></span>
                       Status Live SIMRS
                     </span>
@@ -999,7 +1027,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
                           <span className="text-xs font-extrabold truncate">{b.label}</span>
                           <Bed className="w-3.5 h-3.5 opacity-80 shrink-0" />
                         </div>
-                        <span className={`text-[10.5px] block mt-1 truncate ${selectedBedId === b.id ? 'text-white/90' : 'text-slate-400'}`}>
+                        <span className={`text-xs block mt-1 truncate ${selectedBedId === b.id ? 'text-white/90' : 'text-slate-400'}`}>
                           {b.view} • Steril
                         </span>
                       </button>
@@ -1023,7 +1051,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
                           <span className="text-xs font-extrabold truncate">{b.label}</span>
                           <Bed className="w-3.5 h-3.5 opacity-80 shrink-0" />
                         </div>
-                        <span className={`text-[10.5px] block mt-1 truncate ${selectedBedId === b.id ? 'text-white/90' : 'text-slate-400'}`}>
+                        <span className={`text-xs block mt-1 truncate ${selectedBedId === b.id ? 'text-white/90' : 'text-slate-400'}`}>
                           {b.view} • Steril
                         </span>
                       </button>
@@ -1047,7 +1075,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
                           <span className="text-xs font-extrabold truncate">{b.label}</span>
                           <Bed className="w-3.5 h-3.5 opacity-80 shrink-0" />
                         </div>
-                        <span className={`text-[10.5px] block mt-1 truncate ${selectedBedId === b.id ? 'text-white/90' : 'text-slate-400'}`}>
+                        <span className={`text-xs block mt-1 truncate ${selectedBedId === b.id ? 'text-white/90' : 'text-slate-400'}`}>
                           {b.view} • Steril
                         </span>
                       </button>
@@ -1062,7 +1090,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
 
                 {/* Ringkasan Perhitungan Biaya Transparan */}
                 <div className="space-y-3 pt-4 border-t border-slate-200">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                  <h4 className="text-sm font-bold uppercase tracking-wider text-slate-700">
                     Rincian Perhitungan Biaya:
                   </h4>
 
@@ -1096,7 +1124,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
                   {/* Total Estimasi */}
                   <div className="p-4 rounded-2xl bg-white border-2 border-rose-200 shadow-sm flex items-center justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Total Estimasi Biaya:</p>
+                      <p className="text-xs font-bold uppercase tracking-wider text-slate-500">Total Estimasi Biaya:</p>
                       <p className="text-lg sm:text-2xl font-black text-[#E11D48] whitespace-nowrap">
                         {new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(
                           ((calcRoomType === 'vvip' ? 2850000 : 1650000) +
@@ -1107,7 +1135,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
                         )}
                       </p>
                     </div>
-                    <div className="text-right text-[11px] text-slate-400 whitespace-nowrap shrink-0">
+                    <div className="text-right text-xs text-slate-400 whitespace-nowrap shrink-0">
                       <span>Estimasi</span>
                       <p className="text-slate-600 font-semibold">{calcNights} Malam</p>
                     </div>
@@ -1124,7 +1152,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
                           } ranjang ${selectedBedId} untuk estimasi ${calcNights} malam inap. Tolong berikan jawaban yang jelas dan terstruktur (poin-poin) sesuai data ini.`
                         )
                       }
-                      className="w-full min-h-[44px] py-3 px-3 sm:px-4 rounded-xl bg-[#E11D48] hover:bg-[#BE123C] text-white font-bold text-[11px] sm:text-xs uppercase tracking-wide sm:tracking-wider flex items-center justify-center gap-1.5 sm:gap-2 shadow-sm transition-all active:scale-95 whitespace-nowrap"
+                      className="w-full min-h-[44px] py-3 px-3 sm:px-4 rounded-xl bg-[#E11D48] hover:bg-[#BE123C] text-white font-bold text-xs uppercase tracking-wide sm:tracking-wider flex items-center justify-center gap-1.5 sm:gap-2 shadow-sm transition-all active:scale-95 whitespace-nowrap"
                     >
                       <span>Tanya &amp; Reservasi ke Asisten AI</span>
                       <ArrowRight className="w-4 h-4 shrink-0" />
@@ -1167,7 +1195,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
                   <Stethoscope className="w-5 h-5 sm:w-6 sm:h-6 text-[#E11D48] shrink-0 mt-0.5 sm:mt-0" />
                   <span>Jadwal Dokter Spesialis Siaga Harian</span>
                 </h3>
-                <p className="text-xs sm:text-sm text-slate-500 font-normal leading-relaxed">
+                <p className="text-sm text-slate-500 font-normal leading-relaxed">
                   Pilih hari untuk melihat daftar dokter spesialis yang sedang siaga, jam praktik, dan sisa kuota antrean hari ini.
                 </p>
               </div>
@@ -1232,17 +1260,17 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
                       />
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between gap-1 mb-1">
-                          <span className="text-[10.5px] font-bold text-[#E11D48] bg-rose-50 px-2 py-0.5 rounded-full border border-rose-200 truncate">
+                          <span className="text-xs font-bold text-[#E11D48] bg-rose-50 px-2 py-0.5 rounded-full border border-rose-200 truncate">
                             {doc.specialty}
                           </span>
-                          <span className="text-[10.5px] font-bold text-slate-500 whitespace-nowrap shrink-0">
+                          <span className="text-xs font-bold text-slate-500 whitespace-nowrap shrink-0">
                             ★ {doc.rating}
                           </span>
                         </div>
                         <h4 className="font-extrabold text-sm text-[#0F172A] leading-snug truncate group-hover:text-[#E11D48] transition-colors">
                           {doc.name}
                         </h4>
-                        <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                        <p className="text-xs text-slate-500 truncate mt-0.5">
                           {doc.subSpecialty || doc.title}
                         </p>
                       </div>
@@ -1274,10 +1302,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
 
                     {/* Tag Jaminan */}
                     <div className="flex flex-wrap items-center gap-1.5 mb-4">
-                      <span className="text-[10.5px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-700 whitespace-nowrap">
+                      <span className="text-xs font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-700 whitespace-nowrap">
                         BPJS Kesehatan
                       </span>
-                      <span className="text-[10.5px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-700 whitespace-nowrap">
+                      <span className="text-xs font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-700 whitespace-nowrap">
                         Asuransi Cashless
                       </span>
                     </div>
@@ -1340,7 +1368,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
                     <ShieldCheck className="w-5 h-5 sm:w-6 sm:h-6 text-[#E11D48] shrink-0 mt-0.5 sm:mt-0" />
                     <span>Simulator Kesiapan Berkas BPJS Kesehatan</span>
                   </h3>
-                  <p className="text-xs sm:text-sm text-slate-500 font-normal leading-relaxed">
+                  <p className="text-sm text-slate-500 font-normal leading-relaxed">
                     Ketahui apakah Anda memerlukan surat rujukan Faskes 1 atau dapat langsung ditangani di IGD secara bebas rujukan.
                   </p>
                 </div>
@@ -1412,7 +1440,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
                         />
                         <div className="min-w-0">
                           <p className="text-[13px] sm:text-xs font-bold text-[#0F172A] leading-snug">Surat Rujukan Online Faskes 1 Aktif</p>
-                          <p className="text-xs sm:text-[11px] text-slate-500 leading-relaxed mt-0.5">Dari Puskesmas / Klinik Pratama (Masa berlaku 90 hari di PCare)</p>
+                          <p className="text-xs text-slate-500 leading-relaxed mt-0.5">Dari Puskesmas / Klinik Pratama (Masa berlaku 90 hari di PCare)</p>
                         </div>
                       </label>
 
@@ -1425,7 +1453,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
                         />
                         <div className="min-w-0">
                           <p className="text-[13px] sm:text-xs font-bold text-[#0F172A] leading-snug">e-KTP Asli / Kartu KIS Digital</p>
-                          <p className="text-xs sm:text-[11px] text-slate-500 leading-relaxed mt-0.5">Status kepesertaan aktif di Mobile JKN (atau kartu fisik KIS)</p>
+                          <p className="text-xs text-slate-500 leading-relaxed mt-0.5">Status kepesertaan aktif di Mobile JKN (atau kartu fisik KIS)</p>
                         </div>
                       </label>
 
@@ -1438,7 +1466,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
                         />
                         <div className="min-w-0">
                           <p className="text-[13px] sm:text-xs font-bold text-[#0F172A] leading-snug">Surat Kontrol Ulang Dokter DPJP (Jika Kontrol Lanjutan)</p>
-                          <p className="text-xs sm:text-[11px] text-slate-500 leading-relaxed mt-0.5">Wajib dilampirkan jika kunjungan kedua atau perawatan pasca rawat inap</p>
+                          <p className="text-xs text-slate-500 leading-relaxed mt-0.5">Wajib dilampirkan jika kunjungan kedua atau perawatan pasca rawat inap</p>
                         </div>
                       </label>
                     </div>
@@ -1473,7 +1501,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
                     <CreditCard className="w-5 h-5 sm:w-6 sm:h-6 text-[#E11D48] shrink-0 mt-0.5 sm:mt-0" />
                     <span>Cek Rekanan Asuransi Cashless (25+ Mitra)</span>
                   </h3>
-                  <p className="text-xs sm:text-sm text-slate-500 font-normal leading-relaxed">
+                  <p className="text-sm text-slate-500 font-normal leading-relaxed">
                     Ketik nama asuransi Anda untuk memastikan jaminan penjaminan non-tunai (cashless guarantee) di RS Umbrella Care.
                   </p>
                 </div>
@@ -1501,7 +1529,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
                         key={ins.name}
                         type="button"
                         onClick={() => setSelectedInsuranceName(ins.name)}
-                        className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition-all whitespace-nowrap ${
+                        className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border transition-all whitespace-nowrap ${
                           selectedInsuranceName === ins.name
                             ? 'bg-[#E11D48] text-white border-[#E11D48] shadow-sm'
                             : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
@@ -1520,10 +1548,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
                   return (
                     <div className="p-4 sm:p-5 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-[10.5px] font-bold px-2.5 py-0.5 rounded-full bg-rose-50 text-[#E11D48] border border-rose-200 whitespace-nowrap">
+                        <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-rose-50 text-[#E11D48] border border-rose-200 whitespace-nowrap">
                           {ins.category}
                         </span>
-                        <span className="text-[11px] font-bold text-slate-700 whitespace-nowrap">
+                        <span className="text-xs font-bold text-slate-700 whitespace-nowrap">
                           Hotline: {ins.hotline}
                         </span>
                       </div>
@@ -1575,7 +1603,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
                 <Building2 className="w-5 h-5 sm:w-6 sm:h-6 text-[#E11D48] shrink-0 mt-0.5 sm:mt-0" />
                 <span>Direktori Denah Fasilitas Tiap Lantai RS Umbrella</span>
               </h3>
-              <p className="text-xs sm:text-sm text-slate-500 font-normal leading-relaxed">
+              <p className="text-sm text-slate-500 font-normal leading-relaxed">
                 Pilih lantai gedung untuk melihat daftar ruangan medis, fasilitas penunjang, jam operasional, serta nomor ekstensi telepon langsung.
               </p>
             </div>
@@ -1605,7 +1633,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
                   }`}
                 >
                   <p className="font-extrabold text-sm">{f.title}</p>
-                  <p className={`text-[11px] truncate mt-0.5 ${selectedFloor === f.floor ? 'text-white/90' : 'text-slate-500'}`}>
+                  <p className={`text-xs truncate mt-0.5 ${selectedFloor === f.floor ? 'text-white/90' : 'text-slate-500'}`}>
                     {f.subtitle}
                   </p>
                 </button>
@@ -1764,7 +1792,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
                       onClick={() => setSelectedFacilityKey(item.key)}
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-                        <span className="text-[10.5px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 whitespace-nowrap">
+                        <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 whitespace-nowrap">
                           {item.hours}
                         </span>
                         <span className="text-xs font-bold text-[#E11D48]">{item.ext}</span>
@@ -1928,7 +1956,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
                           Healthcare
                         </span>
                       </div>
-                      <p className="text-[10.5px] text-slate-400 font-medium">
+                      <p className="text-xs text-slate-400 font-medium">
                         Peduli Kesehatan Anda
                       </p>
                     </div>
@@ -1942,7 +1970,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
 
                 {/* Sosial Media Resmi */}
                 <div className="space-y-2 pt-2 border-t border-slate-800/80">
-                  <span className="text-[10px] font-bold text-slate-400 tracking-wider uppercase block">
+                  <span className="text-xs font-bold text-slate-400 tracking-wider uppercase block">
                     Ikuti Kami
                   </span>
                   <div className="flex items-center space-x-2">
@@ -1992,7 +2020,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
 
               {/* Kolom 2: Navigasi */}
               <div className="lg:col-span-2 space-y-3.5">
-                <h4 className="text-xs font-bold text-slate-900 tracking-wider uppercase">
+                <h4 className="text-sm font-bold text-slate-900 tracking-wider uppercase">
                   Navigasi
                 </h4>
                 <ul className="space-y-2.5 text-xs text-slate-600 font-medium">
@@ -2007,7 +2035,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
                       className="inline-flex items-center space-x-1.5 text-[#E11D48] font-bold hover:underline transition-colors text-left"
                     >
                       <span>Chatbot AI</span>
-                      <span className="px-1.5 py-0.5 rounded-full bg-rose-50 text-[9.5px] border border-rose-200">
+                      <span className="px-1.5 py-0.5 rounded-full bg-rose-50 text-xs border border-rose-200">
                         Aktif ✨
                       </span>
                     </button>
@@ -2056,7 +2084,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
 
               {/* Kolom 3: Informasi & Akun */}
               <div className="lg:col-span-2 space-y-3.5">
-                <h4 className="text-xs font-bold text-slate-900 tracking-wider uppercase">
+                <h4 className="text-sm font-bold text-slate-900 tracking-wider uppercase">
                   Informasi &amp; Akun
                 </h4>
                 <ul className="space-y-2.5 text-xs text-slate-600 font-medium">
@@ -2150,7 +2178,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
                     </button>
                   </div>
                   {newsletterSubscribed && (
-                    <p className="text-[#E11D48] text-[11px] font-semibold mt-2.5 pl-1 sm:pl-2 flex items-center space-x-1 animate-fade-in">
+                    <p className="text-[#E11D48] text-xs font-semibold mt-2.5 pl-1 sm:pl-2 flex items-center space-x-1 animate-fade-in">
                       <CheckCircle2 className="w-3.5 h-3.5 flex-shrink-0" />
                       <span>Terima kasih! Email Anda telah terdaftar.</span>
                     </p>
@@ -2169,7 +2197,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
                 </span>
               </div>
 
-              <div className="flex items-center space-x-3 text-[11px]">
+              <div className="flex items-center space-x-3 text-xs">
                 <span className="text-slate-600 font-semibold">
                   Tim Pengembang Sistem Medis
                 </span>
@@ -2212,7 +2240,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
             </div>
 
             <div className="space-y-2.5 text-xs text-slate-600 leading-relaxed">
-              <div className="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-md bg-rose-50 border border-rose-200 text-[#E11D48] font-semibold text-[11px]">
+              <div className="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-md bg-rose-50 border border-rose-200 text-[#E11D48] font-semibold text-xs">
                 <span>Status: Segera Hadir (Coming Soon)</span>
               </div>
               <p>{comingSoonFeature.desc}</p>
