@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { X, BedDouble, CheckCircle2, Printer } from 'lucide-react';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 
@@ -48,6 +48,13 @@ export const RoomBookingModal: React.FC<RoomBookingModalProps> = ({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<BookingReceipt | null>(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      setRoomClass(defaultRoomClass);
+      setNights(defaultNights);
+    }
+  }, [isOpen, defaultRoomClass, defaultNights]);
 
   if (!isOpen) return null;
 
@@ -109,11 +116,16 @@ export const RoomBookingModal: React.FC<RoomBookingModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-fade-in">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="room-booking-title"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-fade-in"
+    >
       <div className="bg-white rounded-2xl max-w-lg w-full border border-[#E2E8F0] shadow-2xl overflow-hidden text-left flex flex-col">
         <div className="px-6 py-4 border-b border-[#E2E8F0] flex items-center justify-between bg-slate-50">
           <div>
-            <h3 className="font-bold text-base text-[#0F172A]">Reservasi Kamar Rawat Inap</h3>
+            <h3 id="room-booking-title" className="font-bold text-base text-[#0F172A]">Reservasi Kamar Rawat Inap</h3>
             <p className="text-xs text-[#64748B]">Data dicatat ke sistem RS Umbrella</p>
           </div>
           <button onClick={handleClose} className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200 transition-colors">

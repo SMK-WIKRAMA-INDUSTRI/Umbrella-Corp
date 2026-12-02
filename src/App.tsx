@@ -80,7 +80,7 @@ export const App: React.FC = () => {
   };
 
   // Kirim pertanyaan ke Gemini AI
-  const handleSendMessage = async (queryText: string): Promise<string> => {
+  const handleSendMessage = async (queryText: string, forceAI: boolean = true): Promise<string> => {
     const timestamp = getCurrentWIB();
 
     // Deteksi intent reservasi kamar -> buka form (data masuk ke Supabase room_bookings)
