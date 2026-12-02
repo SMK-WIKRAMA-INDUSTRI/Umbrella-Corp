@@ -188,7 +188,7 @@ export const RoomBookingModal: React.FC<RoomBookingModalProps> = ({
             </div>
 
             <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
-              <span className="text-xs text-slate-500">
+              <span className="text-[11px] text-slate-500">
                 Estimasi total: <strong>Rp {total.toLocaleString('id-ID')}</strong>
               </span>
               <div className="space-x-2">
@@ -222,7 +222,7 @@ export const RoomBookingModal: React.FC<RoomBookingModalProps> = ({
               <p><strong>Total Estimasi:</strong> Rp {receipt.totalAmount.toLocaleString('id-ID')}</p>
               <p><strong>Waktu:</strong> {receipt.createdAt}</p>
             </div>
-            <p className="text-xs text-slate-500">
+            <p className="text-[11px] text-slate-500">
               Simpan struk ini. Konfirmasi ketersediaan dan penempatan kamar akan dilakukan oleh petugas RS.
             </p>
             <div className="flex items-center justify-end gap-2">

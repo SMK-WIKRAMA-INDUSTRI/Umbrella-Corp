@@ -39,11 +39,9 @@ export const PlaygroundHeader: React.FC<PlaygroundHeaderProps> = ({
   }, []);
 
   useEffect(() => {
+    document.body.style.overflow = isMobileMenuOpen ? 'hidden' : '';
     if (isMobileMenuOpen) {
-      document.body.style.overflow = 'hidden';
       navCloseRef.current?.focus();
-    } else {
-      document.body.style.overflow = '';
     }
     return () => {
       document.body.style.overflow = '';

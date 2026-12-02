@@ -1,12 +1,17 @@
 import React, { useState, useEffect } from 'react';
 import { LandingPage } from './components/LandingPage';
+import { RoomBookingModal } from './components/RoomBookingModal';
 import { PlaygroundHeader } from './components/PlaygroundHeader';
 import { ChatPlayground, ChatItem } from './components/ChatPlayground';
 import { TutorialModal } from './components/TutorialModal';
 
 import { AuthModal } from './components/AuthModal';
 import { useAuth } from './contexts/AuthContext';
-import { callOpenRouter } from './services/openRouterService';
+import {
+  DEFAULT_GEMINI_MODEL,
+  DEFAULT_HOSPITAL_CONTEXT,
+  callGeminiLive,
+} from './services/geminiService';
 import { getCurrentWIB } from './services/chatEngine';
 import {
   getOrCreateCurrentSession,
@@ -46,11 +51,15 @@ export const App: React.FC = () => {
       mounted = false;
     };
   }, [user?.id]);
-
   const [isAuthOpen, setIsAuthOpen] = useState<boolean>(false);
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
+  const [isRoomBookingOpen, setIsRoomBookingOpen] = useState<boolean>(false);
+  const [apiKey, setApiKey] = useState<string>('');
+  const [systemContext, setSystemContext] = useState<string>(DEFAULT_HOSPITAL_CONTEXT);
   const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
   const [uploadedDocumentText, setUploadedDocumentText] = useState<string>('');
+  const [rememberKey, setRememberKey] = useState<boolean>(false);
+  const [selectedModel, setSelectedModel] = useState<string>('gemini-flash-latest');
 
   // 3. Status Modal Panduan Penggunaan
   const [isTutorialOpen, setIsTutorialOpen] = useState<boolean>(false);
@@ -70,20 +79,51 @@ export const App: React.FC = () => {
     }
   };
 
-  // Kirim pertanyaan ke OpenRouter (server-side).
-  // `forceAI` dipertahankan untuk kompatibilitas pemanggil (mis. LandingPage); tidak diteruskan ke API.
+  // Kirim pertanyaan ke Gemini AI
   const handleSendMessage = async (queryText: string, forceAI: boolean = true): Promise<string> => {
-    void forceAI;
-    const safeQuery = typeof queryText === 'string' ? queryText.trim() : '';
-    if (!safeQuery) return '';
-
     const timestamp = getCurrentWIB();
+
+    // Deteksi intent reservasi kamar -> buka form (data masuk ke Supabase room_bookings)
+    const lower = String(queryText ?? '').toLowerCase();
+    const isBookingIntent =
+      /reservasi\s*kamar/.test(lower) ||
+      (lower.includes('reservasi') && lower.includes('kamar')) ||
+      lower.includes('pesan kamar') ||
+      lower.includes('booking kamar');
+
+    if (isBookingIntent) {
+      const userMessage: ChatItem = {
+        id: `usr-${Date.now()}`,
+        sender: 'user',
+        text: queryText,
+        timestamp,
+      };
+      const updatedMessages = [...messages, userMessage];
+      setMessages(updatedMessages);
+      if (sessionId) {
+        void persistMessage(sessionId, userMessage);
+      }
+
+      const aiMessage: ChatItem = {
+        id: `ai-${Date.now()}`,
+        sender: 'ai',
+        text: 'Baik, saya buka formulir reservasi kamar rawat inap. Silakan isi data pasien, kelas kamar, dan durasi. Data akan dicatat ke database RS Umbrella.',
+        timestamp: getCurrentWIB(),
+      };
+      setMessages((prev) => [...prev, aiMessage]);
+      if (sessionId) {
+        void persistMessage(sessionId, aiMessage);
+      }
+
+      setIsRoomBookingOpen(true);
+      return aiMessage.text;
+    }
 
     // 1. Tambahkan Pesan Pasien/Pengguna
     const userMessage: ChatItem = {
       id: `usr-${Date.now()}`,
       sender: 'user',
-      text: safeQuery,
+      text: queryText,
       timestamp,
     };
 
@@ -95,7 +135,7 @@ export const App: React.FC = () => {
       void persistMessage(sessionId, userMessage);
     }
 
-    // Chat responses are generated only by the server-side OpenRouter API.
+    // 2. Panggil API Live Google Gemini (Kunci API & Konfigurasi otomatis dari ENV / Sistem)
     setIsLoading(true);
 
     try {
@@ -104,10 +144,14 @@ export const App: React.FC = () => {
         text: m.text,
       }));
 
-      const aiText = await callOpenRouter({
-        userQuery: safeQuery,
+      const combinedContext = systemContext + (uploadedDocumentText ? `\n\n[Dokumen Terlampir]\n${uploadedDocumentText}` : '');
+      const aiText = await callGeminiLive({
+        userQuery: queryText,
         chatHistory: historyForAPI,
-        context: uploadedDocumentText,
+        apiKey: apiKey,
+        model: selectedModel,
+        systemContext: combinedContext,
+        forceAI,
       });
 
       const aiMessage: ChatItem = {
@@ -123,12 +167,12 @@ export const App: React.FC = () => {
       }
       return aiText;
     } catch (error: any) {
-      console.error('OpenRouter API call error:', error);
+      console.error('Gemini Live API Call Error:', error);
 
       const errorMessage: ChatItem = {
         id: `ai-err-${Date.now()}`,
         sender: 'ai',
-        text: error instanceof Error ? error.message : 'Maaf, Asisten Umbrella sedang mengalami kendala. Silakan coba kembali.',
+        text: `⚠️ **KENDALA SISTEM ASISTEN AI**: Mohon maaf, sistem AI kami sedang mengalami kendala jaringan atau batas kuota saat memproses pertanyaan Anda.\n\nUntuk informasi cepat dan layanan darurat, silakan langsung hubungi **Call Center RS Umbrella di (021) 8065-0000** atau **IGD 24 Jam di (021) 8065-9911**.`,
         timestamp: getCurrentWIB(),
         isError: true,
       };
@@ -146,10 +190,9 @@ export const App: React.FC = () => {
   // Buka Asisten AI dari Landing Page (dengan opsi kueri awal dari kartu kapabilitas)
   const handleLaunchAssistantFromLanding = (initialPrompt?: string, forceAI: boolean = true) => {
     setCurrentView('chatbot');
-    const prompt = typeof initialPrompt === 'string' ? initialPrompt.trim() : '';
-    if (prompt) {
+    if (initialPrompt) {
       setTimeout(() => {
-        void handleSendMessage(prompt, forceAI);
+        handleSendMessage(initialPrompt, forceAI);
       }, 100);
     }
   };
@@ -162,13 +205,13 @@ export const App: React.FC = () => {
   // Jika pengguna berada di AI Chatbot Playground (Tampilan Bersih, Elegan, Siap Pakai)
   return (
     <div className="h-screen max-h-screen overflow-hidden bg-[#F8FAFC] text-[#0F172A] flex flex-col font-sans selection:bg-rose-100 selection:text-rose-900">
-
+      
       {/* Header Bar Atas */}
       <PlaygroundHeader
         onOpenTutorial={() => setIsTutorialOpen(true)}
         onBackToHome={() => setCurrentView('landing')}
         messageCount={messages.length}
-        onOpenAuth={(mode) => { setAuthMode(mode); setIsAuthOpen(true); }}
+          onOpenAuth={(mode) => { setAuthMode(mode); setIsAuthOpen(true); }}
       />
 
       {/* Area Chatbot Penuh (Tanpa sidebar pengaturan, user langsung pakai) */}
@@ -178,17 +221,15 @@ export const App: React.FC = () => {
           isLoading={isLoading}
           onSendMessage={handleSendMessage}
           onClearChat={handleClearChat}
-          context={uploadedDocumentText}
           uploadedFileName={uploadedFileName}
           onFileUpload={(file, extractedText) => {
             setUploadedFileName(file.name);
             if (extractedText) {
-              setUploadedDocumentText((previous) =>
-                previous ? `${previous}\n\n${extractedText}` : extractedText,
-              );
+              setUploadedDocumentText((prev) => (prev ? prev + '\\n\\n' + extractedText : extractedText));
             }
           }}
         />
+
 
       </main>
 
@@ -204,8 +245,14 @@ export const App: React.FC = () => {
         initialMode={authMode}
       />
 
+      <RoomBookingModal
+        isOpen={isRoomBookingOpen}
+        onClose={() => setIsRoomBookingOpen(false)}
+      />
+
     </div>
   );
 };
 
 export default App;
+
