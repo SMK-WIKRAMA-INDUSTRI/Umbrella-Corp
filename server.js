@@ -108,16 +108,13 @@ setInterval(
 );
 
 // Local retrieval keeps known hospital answers available when no LLM provider responds.
-const knowledgeStart = HOSPITAL_ASSISTANT.systemPrompt.indexOf(
-  "BASIS PENGETAHUAN RESMI",
-);
-const knowledgeEnd = HOSPITAL_ASSISTANT.systemPrompt.indexOf(
-  "H. HAL YANG TIDAK BOLEH DIKLAIM",
-);
-const hospitalKnowledgeLines = HOSPITAL_ASSISTANT.systemPrompt.slice(
-  knowledgeStart + 1,
-  knowledgeEnd,
-);
+// systemPrompt is an array of bullet strings; join into text before string extraction.
+const hospitalKnowledgeText = HOSPITAL_ASSISTANT.systemPrompt.join("\n");
+const sectionAHeading = "A. PROFIL, ALAMAT, DAN KONTAK";
+const sectionGH = "H. HAL YANG TIDAK BOLEH DIKLAIM";
+const knowledgeStart = hospitalKnowledgeText.indexOf(sectionAHeading);
+const knowledgeEnd = hospitalKnowledgeText.indexOf(sectionGH);
+const hospitalKnowledgeLines = hospitalKnowledgeText.slice(knowledgeStart, knowledgeEnd).split('\n');
 const normalizeKnowledgeText = (text) =>
   String(text ?? "")
     .toLowerCase()
@@ -137,7 +134,21 @@ function checkInstantKnowledgeCache(query) {
   }
 
   if (/^(halo|hai|hi|hello|selamat pagi|selamat siang|selamat sore|selamat malam)$/.test(normalizedQuery)) {
-    return "Halo! Saya dapat membantu informasi layanan, jadwal, fasilitas, dan administrasi RS Umbrella. Apa yang ingin Anda ketahui?";
+    return "Halo! Saya Umbrella AI Assistant. Saya bisa bantu info kamar rawat inap, jadwal dokter/poli, BPJS & asuransi, lokasi, atau layanan RS Umbrella. Apa yang ingin Anda tanyakan?";
+  }
+
+  const asksGeneralInfo = /\b(informasi umum|tentang umbrella|tentang rs|profil rs|profil rumah sakit|apa itu umbrella|rs umbrella itu|fasilitas umum|layanan apa saja)\b/.test(normalizedQuery);
+  const asksLocation = /\b(lokasi|alamat|dimana rs|di mana rs|maps|peta|arah|rute|cara ke rs)\b/.test(normalizedQuery);
+  const asksRegistration = /\b(cara daftar|pendaftaran|daftar berobat|mendaftar|alur daftar|bagaimana daftar|daftar rawat jalan)\b/.test(normalizedQuery);
+
+  if (asksGeneralInfo) {
+    return "RS Umbrella (Umbrella Care & Advanced Diagnostic Center) berlokasi di 88 Rasuna Medical Parkway, Jakarta 12940. Kami melayani IGD 24 jam, rawat inap, poliklinik spesialis, laboratorium, dan radiologi.\n\nUntuk informasi lebih lengkap, Anda bisa lihat bagian **Layanan & IGD**, **Tim Dokter**, **Paviliun & Unit Perawatan**, dan **Tarif Resmi** di halaman utama website kami. Kalau butuh bantuan spesifik, saya siap bantu.";
+  }
+  if (asksLocation) {
+    return "Alamat RS Umbrella tercatat di **88 Rasuna Medical Parkway, Jakarta 12940**.\n\nUntuk peta dan arah, silakan buka tombol **Peta Lokasi RS** di menu website atau lihat bagian **Kontak & Kunjungan** di halaman utama. Jika perlu bantuan cepat, hubungi Pusat Informasi **(021) 8065-0000**.";
+  }
+  if (asksRegistration) {
+    return "Untuk pendaftaran, Anda bisa datang ke loket admisi RS Umbrella atau hubungi Pusat Informasi **(021) 8065-0000** / WhatsApp Care **+62 811 9876 0099** untuk panduan alur.\n\nJika menggunakan BPJS rawat jalan non-darurat, biasanya diperlukan rujukan faskes tingkat 1, KTP/KIS, dan mengikuti ketentuan penjamin. Untuk panduan lengkap, cek bagian **Simulator Pasien > BPJS & Asuransi** dan **FAQ** di website. Untuk konfirmasi alur terbaru, silakan hubungi Pusat Informasi RS.";
   }
 
   const isHospitalQuestion =
@@ -209,16 +220,32 @@ function checkInstantKnowledgeCache(query) {
     "neurologi",
     "kulit",
   ];
+  const asksAboutDoctor = /\b(dokter|dr|spesialis)\b/.test(normalizedQuery);
+  const hasSpecificDoctor = doctorNames.some((name) => normalizedQuery.includes(name));
+  const hasSpecificSpecialty = specialties.some((specialty) => normalizedQuery.includes(specialty));
+  const asksForSingleDoctor =
+    /\b(satu|1|salah satu|seorang|contoh|satu orang|1 orang|salah seorang|rekomendasi(?:kan)? satu|pilih(?:kan)? satu|sebutkan satu|sebutkan 1|kasih satu|beri satu)\b/.test(
+      normalizedQuery,
+    );
   const asksForAllDoctors =
-    /\b(dokter|dr|spesialis)\b/.test(normalizedQuery) &&
-    !doctorNames.some((name) => normalizedQuery.includes(name)) &&
-    !specialties.some((specialty) => normalizedQuery.includes(specialty));
+    asksAboutDoctor &&
+    !hasSpecificDoctor &&
+    !hasSpecificSpecialty &&
+    !asksForSingleDoctor &&
+    /\b(semua|daftar|list|seluruh|apa saja|siapa saja|tersedia|ada apa|yang ada)\b/.test(normalizedQuery);
 
   if (asksForAllDoctors) {
     const doctorEntries = hospitalKnowledgeLines.filter((line) =>
       /^\d+\.\s+dr\./i.test(line),
     );
     return doctorEntries.join("\n\n");
+  }
+
+  if (asksAboutDoctor && !hasSpecificDoctor && !hasSpecificSpecialty && asksForSingleDoctor) {
+    const doctorEntries = hospitalKnowledgeLines.filter((line) => /^\d+\.\s+dr\./i.test(line));
+    if (doctorEntries.length > 0) {
+      return `Contoh salah satu dokter yang tercatat di RS Umbrella:\n\n${doctorEntries[0]}\n\nKalau Anda butuh spesialisasi tertentu, saya bisa bantu carikan yang lebih sesuai.`;
+    }
   }
 
   const scoredLines = hospitalKnowledgeLines
@@ -270,15 +297,33 @@ MODE TELEPON CUSTOMER SERVICE REALISTIS (FITRI - RS PT UMBRELLA CORP):
 - Tetap patuh pada BASIS PENGETAHUAN RESMI dan jangan mengarang data.`;
 
 const TEXT_CHAT_CONCISE_INSTRUCTION = `
-GAYA CHAT TEKS TERSTRUKTUR & LENGKAP:
-- Jawab semua poin yang diminta pengguna satu per satu; jangan merangkum atau melewatkan poin.
-- Gunakan poin-poin bernomor yang jelas dan ringkas (maksimal 6-8 poin).
-- Jangan bertele-tele, jangan menulis sub-judul berulang seperti "Catatan:", "Rekomendasi:", atau pengantar panjang.
-- Jika pengguna bertanya secara umum tentang daftar kamar rawat inap, daftar dokter/jadwal poli, asuransi/BPJS, atau layanan lab/radiologi, cukup berikan ringkasan singkat (1-3 kalimat) karena antarmuka sudah menampilkan kartu menu cepat yang bisa diklik di bawah jawaban Anda.
+GAYA CHAT TEKS NATURAL & RELEVAN:
+- Jawab seperti customer service manusia yang ramah, jelas, dan natural; hindari gaya kaku, robotik, atau terlalu template.
+- Pahami maksud pertanyaan, lalu jawab sesuai yang diminta. Jangan menambahkan informasi yang tidak diminta.
+- Tetap fokus pada topik yang ditanyakan pengguna. Jika pengguna bertanya tentang kamar, jangan membahas dokter kecuali pengguna menanyakannya. Jika bertanya dokter, jangan membahas kamar kecuali diminta.
+- Jika pengguna meminta satu dokter/contoh satu dokter/rekomendasi satu dokter, sebutkan hanya 1 dokter yang paling relevan. Jangan menampilkan semua dokter.
+- Jika pengguna meminta daftar semua dokter, baru berikan daftar yang diminta. Jika meminta dokter berdasarkan spesialisasi/nama, berikan yang relevan saja.
+- Gunakan format poin hanya jika benar-benar membantu keterbacaan; untuk jawaban singkat, cukup paragraf pendek.
+- Jangan menulis sub-judul berulang seperti "Catatan:", "Rekomendasi:", atau pengantar panjang.
+- Jika informasi yang diminta tidak ada di basis pengetahuan atau kamu tidak yakin, jangan mengarang. Jelaskan singkat keterbatasannya lalu arahkan ke halaman/section website yang relevan sesuai PETA HALAMAN WEBSITE (mis. info umum/profil -> Beranda, lokasi -> Peta Lokasi/Kontak, dokter/poli -> Tim Dokter/Simulator Jadwal, kamar/tarif -> Paviliun & Unit Perawatan/Tarif/Simulator Kalkulator, BPJS/cara daftar -> Simulator BPJS & Asuransi/FAQ, reservasi kamar -> fitur Reservasi Kamar).
 - Jika pengguna meminta booking, reservasi, atau pendaftaran rawat inap, jangan menyebutkan daftar kamar, tarif, atau ketersediaan. Jawab bahwa Anda tidak dapat melakukan booking langsung, dan arahkan pengguna ke fitur Reservasi Kamar pada website RS Umbrella atau petugas admisi untuk mencatat booking dan mendapatkan struk ruangan.`;
 
+const WEBSITE_PAGE_MAP = `
+PETA HALAMAN WEBSITE RS UMBRELLA (arahkan pengguna ke halaman/section yang relevan jika chatbot tidak bisa menjawab lengkap atau pengguna butuh aksi/informasi detail):
+- Informasi umum/profil RS, layanan unggulan, alur kunjungan: Beranda (Landing Page) bagian "Layanan & IGD" (#doors) dan bagian pembuka.
+- Lokasi, alamat, peta, arah ke RS: klik tombol "Peta Lokasi RS" di menu/header, atau bagian Kontak (#contact).
+- Jadwal dokter & poli/spesialisasi: bagian "Tim Dokter" (#team) dan "Simulator Pasien" > tab Jadwal (#simulator).
+- Informasi kamar rawat inap, tarif, fasilitas, ketersediaan tercatat: bagian "Paviliun & Unit Perawatan" (#facilities), "Tarif Resmi" (#prices), dan "Simulator Pasien" > tab Kalkulator (#simulator).
+- Reservasi/booking kamar: gunakan fitur "Reservasi Kamar" (modal Reservasi Kamar Rawat Inap) di website; chatbot tidak bisa melakukan booking.
+- BPJS, asuransi, cara daftar/berkas: bagian "Simulator Pasien" > tab BPJS & Asuransi (#simulator) dan FAQ (#faq).
+- Pendaftaran/daftar berobat rawat jalan: arahkan ke Pusat Informasi RS (021) 8065-0000 / WhatsApp Care +62 811 9876 0099, atau jelaskan alur BPJS/umum sesuai data yang ada; jika perlu aksi pendaftaran, arahkan ke loket/admissions.
+- IGD/darurat/ambulans: hotline IGD +62 21 8065 9911, ambulans 119 / +62 21 8065 9999. Jangan tunda keadaan darurat.
+- Lab/radiologi: bagian layanan/FAQ yang relevan; untuk detail persiapan/jadwal konfirmasi ke Pusat Informasi RS.
+- Kontak umum: Pusat Informasi (021) 8065-0000, WhatsApp +62 811 9876 0099, bagian Kontak (#contact).
+Saat mengarahkan, sebutkan nama halaman/section secara jelas dan ramah, contoh: "Untuk info lengkapnya, Bapak/Ibu bisa cek bagian 'Paviliun & Unit Perawatan' di halaman utama website kami." Jangan mengarang halaman yang tidak ada.`;
+
 const CONDENSED_HOSPITAL_PROMPT =
-  "Anda adalah asisten virtual RS PT Umbrella Corp. Jawab singkat, sopan, dan natural dalam Bahasa Indonesia. Untuk data spesifik (jadwal, tarif, kamar, asuransi), arahkan pengguna ke Pusat Informasi RS di (021) 8065-0000 atau IGD 021-8065-9911. Jangan mengarang data.";
+  "Anda adalah Umbrella AI Assistant, asisten virtual RS Umbrella Corp. Jawab dalam Bahasa Indonesia yang hangat, natural, dan membantu seperti customer service manusia. Pahami maksud pengguna dan jawab sesuai yang diminta; jangan membanjiri dengan semua data. Untuk fakta spesifik RS (dokter, jadwal, tarif, kamar, asuransi, kontak), gunakan BASIS PENGETAHUAN RESMI yang diberikan sebagai acuan utama dan sampaikan dengan wajar jika perlu konfirmasi ke RS. Untuk pertanyaan umum di luar data RS, tetap jawab secara membantu dan natural tanpa mengarang detail operasional RS. Jangan mendiagnosis, jangan memberi dosis obat, dan jangan mengaku melakukan booking/aksi sistem. Jika darurat medis, arahkan ke IGD 021-8065-9911 atau 119. Jika Anda tidak bisa menjawab lengkap, arahkan pengguna ke halaman/section website yang relevan sesuai PETA HALAMAN WEBSITE.";
 
 // 5. Secure AI Dispatcher with AbortController Timeout (Always Route to Real AI)
 async function requestAICompletion(
@@ -299,8 +344,8 @@ async function requestAICompletion(
   }
 
   const systemPrompt = voiceMode
-    ? `${HOSPITAL_ASSISTANT_PROMPT}\n\n${VOICE_CS_STYLE_INSTRUCTION}`
-    : `${CONDENSED_HOSPITAL_PROMPT}\n\n${TEXT_CHAT_CONCISE_INSTRUCTION}`;
+    ? `${HOSPITAL_ASSISTANT_PROMPT}\n\n${VOICE_CS_STYLE_INSTRUCTION}\n\n${WEBSITE_PAGE_MAP}`
+    : `${CONDENSED_HOSPITAL_PROMPT}\n\n${WEBSITE_PAGE_MAP}\n\nBASIS PENGETAHUAN RESMI RS:\n${HOSPITAL_ASSISTANT_PROMPT}\n\n${TEXT_CHAT_CONCISE_INSTRUCTION}`;
 
   const messagesPayload = [
     { role: "system", content: systemPrompt },
@@ -333,8 +378,8 @@ async function requestAICompletion(
         body: JSON.stringify({
           model: process.env.OPENROUTER_MODEL || "deepseek/deepseek-chat",
           messages: messagesPayload,
-          max_tokens: voiceMode ? 180 : 300,
-          temperature: voiceMode ? 0.2 : 0.3,
+          max_tokens: voiceMode ? 220 : 450,
+          temperature: voiceMode ? 0.3 : 0.5,
         }),
       });
 
@@ -375,8 +420,8 @@ async function requestAICompletion(
         body: JSON.stringify({
           model: "deepseek-chat",
           messages: messagesPayload,
-          max_tokens: voiceMode ? 180 : 300,
-          temperature: voiceMode ? 0.2 : 0.3,
+          max_tokens: voiceMode ? 220 : 450,
+          temperature: voiceMode ? 0.3 : 0.5,
         }),
       });
 
@@ -426,8 +471,8 @@ async function requestAICompletion(
               contents,
               systemInstruction: { parts: [{ text: systemPrompt }] },
               generationConfig: {
-                temperature: voiceMode ? 0.2 : 0.4,
-                maxOutputTokens: voiceMode ? 200 : 400,
+                temperature: voiceMode ? 0.3 : 0.5,
+                maxOutputTokens: voiceMode ? 220 : 500,
               },
             }),
           },
@@ -453,8 +498,21 @@ async function requestAICompletion(
   if (cachedFallback) {
     return { text: cachedFallback, source: "hospital-knowledge" };
   }
+
+  const nq = normalizeKnowledgeText(userQuery);
+  let pageHint = "Untuk bantuan lebih lanjut, Anda bisa cek bagian **Kontak & Kunjungan** di website atau hubungi Pusat Informasi **(021) 8065-0000**.";
+  if (/\b(kamar|rawat inap|bed|ranjang|paviliun|vip|vvip|icu|nicu|isolasi|tarif kamar)\b/.test(nq)) {
+    pageHint = "Anda bisa cek bagian **Paviliun & Unit Perawatan**, **Tarif Resmi**, atau **Simulator Pasien > Kalkulator** di website untuk info kamar. Untuk konfirmasi, hubungi Pusat Informasi **(021) 8065-0000**.";
+  } else if (/\b(dokter|jadwal|poli|spesialis)\b/.test(nq)) {
+    pageHint = "Anda bisa cek bagian **Tim Dokter** atau **Simulator Pasien > Jadwal** di website. Untuk konfirmasi jadwal terbaru, hubungi Pusat Informasi **(021) 8065-0000**.";
+  } else if (/\b(bpjs|asuransi|rujukan|klaim|daftar|pendaftaran)\b/.test(nq)) {
+    pageHint = "Anda bisa cek **Simulator Pasien > BPJS & Asuransi** dan **FAQ** di website. Untuk panduan pendaftaran/konfirmasi berkas, hubungi Pusat Informasi **(021) 8065-0000** atau WhatsApp Care **+62 811 9876 0099**.";
+  } else if (/\b(lokasi|alamat|peta|arah|rute)\b/.test(nq)) {
+    pageHint = "Anda bisa buka tombol **Peta Lokasi RS** atau bagian **Kontak & Kunjungan** di website. Alamat RS: 88 Rasuna Medical Parkway, Jakarta 12940.";
+  }
+
   return {
-    text: `Maaf, Asisten AI belum dapat memproses pertanyaan saat ini. Untuk informasi layanan RS, silakan hubungi Pusat Informasi di **${HOSPITAL_ASSISTANT.callCenter}**. Untuk keadaan darurat, hubungi IGD **021-8065-9911** atau ambulans **119**.`,
+    text: `Maaf, saya belum bisa memberikan jawaban lengkap untuk pertanyaan itu saat ini. ${pageHint} Untuk keadaan darurat, hubungi IGD **021-8065-9911** atau ambulans **119**.`,
     source: "fallback-system",
   };
 }

@@ -1,12 +1,13 @@
 import hospitalAssistantPrompt from '../data/hospitalAssistantPrompt.json';
 
 // Client-side instant knowledge cache (mirrors server) so hospital info works offline
-const knowledgeStart = hospitalAssistantPrompt.systemPrompt.indexOf('BASIS PENGETAHUAN RESMI');
-const knowledgeEnd = hospitalAssistantPrompt.systemPrompt.indexOf('H. HAL YANG TIDAK BOLEH DIKLAIM');
-const hospitalKnowledgeLines = hospitalAssistantPrompt.systemPrompt.slice(
-  knowledgeStart + 1,
-  knowledgeEnd,
-);
+// systemPrompt is an array of bullet strings; join into text before string extraction.
+const hospitalKnowledgeText = hospitalAssistantPrompt.systemPrompt.join('\n');
+const sectionAHeading = 'A. PROFIL, ALAMAT, DAN KONTAK';
+const sectionGH = 'H. HAL YANG TIDAK BOLEH DIKLAIM';
+const knowledgeStart = hospitalKnowledgeText.indexOf(sectionAHeading);
+const knowledgeEnd = hospitalKnowledgeText.indexOf(sectionGH);
+const hospitalKnowledgeLines = hospitalKnowledgeText.slice(knowledgeStart, knowledgeEnd).split('\n');
 const normalizeKnowledgeText = (text: any) =>
   String(text ?? '')
     .toLowerCase()
@@ -22,9 +23,23 @@ function checkInstantKnowledgeCache(query: string): string | null {
     return 'IGD RS Umbrella tercatat beroperasi 24 jam. Untuk keadaan darurat, segera hubungi hotline IGD **+62 21 8065 9911** atau ambulans nasional **119**. Asisten ini tidak dapat menilai kondisi medis melalui chat.';
   }
   if (/^(halo|hai|hi|hello|selamat pagi|selamat siang|selamat sore|selamat malam)$/.test(normalizedQuery)) {
-    return 'Halo! Saya dapat membantu informasi layanan, jadwal, fasilitas, dan administrasi RS Umbrella. Apa yang ingin Anda ketahui?';
+    return 'Halo! Saya Umbrella AI Assistant. Saya bisa bantu info kamar rawat inap, jadwal dokter/poli, BPJS & asuransi, lokasi, atau layanan RS Umbrella. Apa yang ingin Anda tanyakan?';
   }
-  const isHospitalQuestion = /\b(rs|rumah sakit|umbrella|dokter|dr|spesialis|poli|poliklinik|kamar|rawat inap|bed|ranjang|paviliun|vip|vvip|igd|bpjs|asuransi|klaim|lab|laboratorium|radiologi|radiologi|rontgen|usg|ct scan|ambulans|rujukan|alamat|call center|whatsapp|nicu|icu|isolasi|tarif)\b/.test(normalizedQuery);
+
+  const asksGeneralInfo = /\b(informasi umum|tentang umbrella|tentang rs|profil rs|profil rumah sakit|apa itu umbrella|rs umbrella itu|fasilitas umum|layanan apa saja)\b/.test(normalizedQuery);
+  const asksLocation = /\b(lokasi|alamat|dimana rs|di mana rs|maps|peta|arah|rute|cara ke rs)\b/.test(normalizedQuery);
+  const asksRegistration = /\b(cara daftar|pendaftaran|daftar berobat|mendaftar|alur daftar|bagaimana daftar|daftar rawat jalan)\b/.test(normalizedQuery);
+  if (asksGeneralInfo) {
+    return "RS Umbrella (Umbrella Care & Advanced Diagnostic Center) berlokasi di 88 Rasuna Medical Parkway, Jakarta 12940. Kami melayani IGD 24 jam, rawat inap, poliklinik spesialis, laboratorium, dan radiologi.\n\nUntuk informasi lebih lengkap, Anda bisa lihat bagian **Layanan & IGD**, **Tim Dokter**, **Paviliun & Unit Perawatan**, dan **Tarif Resmi** di halaman utama website kami.";
+  }
+  if (asksLocation) {
+    return "Alamat RS Umbrella tercatat di **88 Rasuna Medical Parkway, Jakarta 12940**.\n\nUntuk peta dan arah, silakan buka tombol **Peta Lokasi RS** di menu website atau lihat bagian **Kontak & Kunjungan**. Jika perlu bantuan cepat, hubungi Pusat Informasi **(021) 8065-0000**.";
+  }
+  if (asksRegistration) {
+    return "Untuk pendaftaran, Anda bisa hubungi Pusat Informasi **(021) 8065-0000** / WhatsApp Care **+62 811 9876 0099**, atau datang ke loket admisi.\n\nUntuk panduan BPJS/berkas, cek **Simulator Pasien > BPJS & Asuransi** dan **FAQ** di website. Untuk konfirmasi alur terbaru, hubungi Pusat Informasi RS.";
+  }
+
+  const isHospitalQuestion = /\b(rs|rumah sakit|umbrella|dokter|dr|spesialis|poli|poliklinik|kamar|rawat inap|bed|ranjang|paviliun|vip|vvip|igd|bpjs|asuransi|klaim|lab|laboratorium|radiologi|rontgen|usg|ct scan|ambulans|rujukan|alamat|call center|whatsapp|nicu|icu|isolasi|tarif|fasilitas|biaya|harga)\b/.test(normalizedQuery);
   if (!isHospitalQuestion || knowledgeStart < 0 || knowledgeEnd < 0) return null;
   const isBookingRequest = /\b(booking|reservasi|pesan kamar|pendaftaran rawat inap)\b/.test(normalizedQuery);
   if (isBookingRequest) {
@@ -36,10 +51,20 @@ function checkInstantKnowledgeCache(query: string): string | null {
 
   const doctorNames = ['budi','rina','andi','ratna','farhan','hendra','jessica','nadia'];
   const specialties = ['anak','penyakit dalam','internis','jantung','obgyn','kandungan','digestif','saraf','neurologi','kulit'];
-  const asksForAllDoctors = /\b(dokter|dr|spesialis)\b/.test(normalizedQuery) && !doctorNames.some((n) => normalizedQuery.includes(n)) && !specialties.some((s) => normalizedQuery.includes(s));
+  const asksAboutDoctor = /\b(dokter|dr|spesialis)\b/.test(normalizedQuery);
+  const hasSpecificDoctor = doctorNames.some((n) => normalizedQuery.includes(n));
+  const hasSpecificSpecialty = specialties.some((s) => normalizedQuery.includes(s));
+  const asksForSingleDoctor = /\b(satu|1|salah satu|seorang|contoh|satu orang|1 orang|salah seorang|rekomendasi(?:kan)? satu|pilih(?:kan)? satu|sebutkan satu|sebutkan 1|kasih satu|beri satu)\b/.test(normalizedQuery);
+  const asksForAllDoctors = asksAboutDoctor && !hasSpecificDoctor && !hasSpecificSpecialty && !asksForSingleDoctor && /\b(semua|daftar|list|seluruh|apa saja|siapa saja|tersedia|ada apa|yang ada)\b/.test(normalizedQuery);
   if (asksForAllDoctors) {
     const doctorEntries = hospitalKnowledgeLines.filter((line) => /^\d+\.\s+dr\./i.test(line));
     return doctorEntries.join('\n\n');
+  }
+  if (asksAboutDoctor && !hasSpecificDoctor && !hasSpecificSpecialty && asksForSingleDoctor) {
+    const doctorEntries = hospitalKnowledgeLines.filter((line) => /^\d+\.\s+dr\./i.test(line));
+    if (doctorEntries.length > 0) {
+      return `Contoh salah satu dokter yang tercatat di RS Umbrella:\n\n${doctorEntries[0]}\n\nKalau Anda butuh spesialisasi tertentu, saya bisa bantu carikan yang lebih sesuai.`;
+    }
   }
   if (detailTerms.length === 0) return null;
   const scoredLines = hospitalKnowledgeLines.filter((line) => line.length >= 40 && !/^[A-H]\./.test(line)).map((line) => {
