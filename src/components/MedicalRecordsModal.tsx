@@ -42,7 +42,7 @@ const formatDate = (iso: string): string => {
 };
 
 export const MedicalRecordsModal: React.FC<MedicalRecordsModalProps> = ({ isOpen, onClose }) => {
-  const { profile } = useAuth();
+  const { user, profile } = useAuth();
   const [tab, setTab] = useState<'ringkasan' | 'riwayat' | 'lab' | 'daftar'>('ringkasan');
   const [records, setRecords] = useState<MedicalRecord[]>([]);
   const [loading, setLoading] = useState(false);
@@ -56,6 +56,12 @@ export const MedicalRecordsModal: React.FC<MedicalRecordsModalProps> = ({ isOpen
   const [submitting, setSubmitting] = useState(false);
   const [formMsg, setFormMsg] = useState<string | null>(null);
 
+  const currentUsername =
+    profile?.username ||
+    (user?.user_metadata?.username as string | undefined) ||
+    user?.email?.split('@')[0] ||
+    null;
+
   const fetchRecords = useCallback(async () => {
     if (!isOpen) return;
     setLoading(true);
@@ -67,9 +73,15 @@ export const MedicalRecordsModal: React.FC<MedicalRecordsModalProps> = ({ isOpen
         return;
       }
 
+      if (!currentUsername) {
+        setRecords([]);
+        return;
+      }
+
       const { data, error: dbError } = await supabase
         .from('medical_records')
         .select('id, record_no, patient_name, patient_username, visit_date, created_at, doctor, diagnosis, lab, status')
+        .eq('patient_username', currentUsername)
         .order('visit_date', { ascending: false })
         .order('created_at', { ascending: false });
 
@@ -86,9 +98,7 @@ export const MedicalRecordsModal: React.FC<MedicalRecordsModalProps> = ({ isOpen
         status: r.status || 'Selesai',
       }));
       setRecords(mapped);
-      if (rows.length > 0 && rows[0].patient_name) {
-        setPatientLabel(rows[0].patient_name);
-      }
+      setPatientLabel(rows.length > 0 && rows[0].patient_name ? rows[0].patient_name : '');
     } catch (err: any) {
       const msg = err?.message || 'Gagal memuat rekam medis dari database.';
       if (msg.includes('Could not find the table')) {
@@ -100,12 +110,16 @@ export const MedicalRecordsModal: React.FC<MedicalRecordsModalProps> = ({ isOpen
     } finally {
       setLoading(false);
     }
-  }, [isOpen]);
+  }, [isOpen, currentUsername]);
 
   const handleRegisterPoli = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormMsg(null);
-    const patientName = formPatient.trim() || (patientLabel || profile?.full_name || profile?.username || '');
+    if (!currentUsername) {
+      setFormMsg('Silakan masuk ke akun Anda terlebih dahulu untuk mendaftar poli.');
+      return;
+    }
+    const patientName = formPatient.trim() || (patientLabel || profile?.full_name || currentUsername);
     if (!patientName || !formComplaint.trim()) {
       setFormMsg('Nama pasien dan keluhan wajib diisi.');
       return;
@@ -120,7 +134,7 @@ export const MedicalRecordsModal: React.FC<MedicalRecordsModalProps> = ({ isOpen
       const { error: dbError } = await supabase.from('medical_records').insert({
         record_no: recordNo,
         patient_name: patientName,
-        patient_username: profile?.username || null,
+        patient_username: currentUsername,
         visit_date: new Date().toISOString().slice(0, 10),
         doctor: formDoctor.trim() || formPoli,
         diagnosis: formComplaint.trim(),
@@ -196,8 +210,13 @@ export const MedicalRecordsModal: React.FC<MedicalRecordsModalProps> = ({ isOpen
           {error && !loading && (
             <div className="py-10 text-center text-sm text-rose-600">{error}</div>
           )}
-          {!loading && !error && records.length === 0 && (
-            <div className="py-10 text-center text-sm text-slate-500">Belum ada rekam medis tersimpan.</div>
+          {!loading && !error && !currentUsername && tab !== 'daftar' && (
+            <div className="py-10 text-center text-sm text-slate-600">
+              Silakan masuk ke akun Anda terlebih dahulu untuk melihat rekam medis pribadi.
+            </div>
+          )}
+          {!loading && !error && currentUsername && records.length === 0 && tab !== 'daftar' && (
+            <div className="py-10 text-center text-sm text-slate-500">Belum ada rekam medis tersimpan untuk akun ini.</div>
           )}
 
           {!loading && !error && records.length > 0 && tab === 'ringkasan' && (

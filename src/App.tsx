@@ -8,7 +8,6 @@ import { TutorialModal } from './components/TutorialModal';
 import { AuthModal } from './components/AuthModal';
 import { useAuth } from './contexts/AuthContext';
 import {
-  DEFAULT_GEMINI_MODEL,
   DEFAULT_HOSPITAL_CONTEXT,
   callGeminiLive,
 } from './services/geminiService';
@@ -54,12 +53,9 @@ export const App: React.FC = () => {
   const [isAuthOpen, setIsAuthOpen] = useState<boolean>(false);
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
   const [isRoomBookingOpen, setIsRoomBookingOpen] = useState<boolean>(false);
-  const [apiKey, setApiKey] = useState<string>('');
-  const [systemContext, setSystemContext] = useState<string>(DEFAULT_HOSPITAL_CONTEXT);
+  const [systemContext] = useState<string>(DEFAULT_HOSPITAL_CONTEXT);
   const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
   const [uploadedDocumentText, setUploadedDocumentText] = useState<string>('');
-  const [rememberKey, setRememberKey] = useState<boolean>(false);
-  const [selectedModel, setSelectedModel] = useState<string>('gemini-flash-latest');
 
   // 3. Status Modal Panduan Penggunaan
   const [isTutorialOpen, setIsTutorialOpen] = useState<boolean>(false);
@@ -83,7 +79,7 @@ export const App: React.FC = () => {
   const handleSendMessage = async (queryText: string, forceAI: boolean = true): Promise<string> => {
     const timestamp = getCurrentWIB();
 
-    // Deteksi intent reservasi kamar -> buka form (data masuk ke Supabase room_bookings)
+    // Deteksi intent reservasi kamar -> buka form (data masuk ke Supabase room_bookings), sambil tetap biarkan AI asli menjawab
     const lower = String(queryText ?? '').toLowerCase();
     const isBookingIntent =
       /reservasi\s*kamar/.test(lower) ||
@@ -92,31 +88,7 @@ export const App: React.FC = () => {
       lower.includes('booking kamar');
 
     if (isBookingIntent) {
-      const userMessage: ChatItem = {
-        id: `usr-${Date.now()}`,
-        sender: 'user',
-        text: queryText,
-        timestamp,
-      };
-      const updatedMessages = [...messages, userMessage];
-      setMessages(updatedMessages);
-      if (sessionId) {
-        void persistMessage(sessionId, userMessage);
-      }
-
-      const aiMessage: ChatItem = {
-        id: `ai-${Date.now()}`,
-        sender: 'ai',
-        text: 'Baik, saya buka formulir reservasi kamar rawat inap. Silakan isi data pasien, kelas kamar, dan durasi. Data akan dicatat ke database RS Umbrella.',
-        timestamp: getCurrentWIB(),
-      };
-      setMessages((prev) => [...prev, aiMessage]);
-      if (sessionId) {
-        void persistMessage(sessionId, aiMessage);
-      }
-
       setIsRoomBookingOpen(true);
-      return aiMessage.text;
     }
 
     // 1. Tambahkan Pesan Pasien/Pengguna
@@ -139,17 +111,18 @@ export const App: React.FC = () => {
     setIsLoading(true);
 
     try {
-      const historyForAPI = messages.map((m) => ({
-        role: m.sender === 'user' ? ('user' as const) : ('model' as const),
-        text: m.text,
-      }));
+      const historyForAPI = messages
+        .filter((m) => !m.isError)
+        .slice(-20)
+        .map((m) => ({
+          role: m.sender === 'user' ? ('user' as const) : ('model' as const),
+          text: m.text,
+        }));
 
       const combinedContext = systemContext + (uploadedDocumentText ? `\n\n[Dokumen Terlampir]\n${uploadedDocumentText}` : '');
       const aiText = await callGeminiLive({
         userQuery: queryText,
         chatHistory: historyForAPI,
-        apiKey: apiKey,
-        model: selectedModel,
         systemContext: combinedContext,
         forceAI,
       });
@@ -167,12 +140,15 @@ export const App: React.FC = () => {
       }
       return aiText;
     } catch (error: any) {
-      console.error('Gemini Live API Call Error:', error);
+      console.error('AI API Call Error:', error);
 
       const errorMessage: ChatItem = {
         id: `ai-err-${Date.now()}`,
         sender: 'ai',
-        text: `⚠️ **KENDALA SISTEM ASISTEN AI**: Mohon maaf, sistem AI kami sedang mengalami kendala jaringan atau batas kuota saat memproses pertanyaan Anda.\n\nUntuk informasi cepat dan layanan darurat, silakan langsung hubungi **Call Center RS Umbrella di (021) 8065-0000** atau **IGD 24 Jam di (021) 8065-9911**.`,
+        text: `⚠️ **KENDALA SISTEM ASISTEN AI**: ${
+          error?.message ||
+          'Sistem AI sedang mengalami kendala jaringan atau server saat memproses pertanyaan Anda.'
+        }\n\nUntuk informasi cepat dan layanan darurat, silakan langsung hubungi **Call Center RS Umbrella di (021) 8065-0000** atau **IGD 24 Jam di (021) 8065-9911**.`,
         timestamp: getCurrentWIB(),
         isError: true,
       };
@@ -184,6 +160,28 @@ export const App: React.FC = () => {
       return errorMessage.text;
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  // Catat percakapan panggilan suara ke roomchat & Supabase agar memori tetap tersambung
+  const handleRecordVoiceTurn = (userText: string, aiText: string) => {
+    const now = Date.now();
+    const userMsg: ChatItem = {
+      id: `usr-voice-${now}`,
+      sender: 'user',
+      text: userText,
+      timestamp: getCurrentWIB(),
+    };
+    const aiMsg: ChatItem = {
+      id: `ai-voice-${now + 1}`,
+      sender: 'ai',
+      text: aiText,
+      timestamp: getCurrentWIB(),
+    };
+    setMessages((prev) => [...prev, userMsg, aiMsg]);
+    if (sessionId) {
+      void persistMessage(sessionId, userMsg);
+      void persistMessage(sessionId, aiMsg);
     }
   };
 
@@ -220,12 +218,14 @@ export const App: React.FC = () => {
           messages={messages}
           isLoading={isLoading}
           onSendMessage={handleSendMessage}
+          onRecordVoiceTurn={handleRecordVoiceTurn}
           onClearChat={handleClearChat}
+          context={uploadedDocumentText ? `[Dokumen Terlampir]\n${uploadedDocumentText}` : ''}
           uploadedFileName={uploadedFileName}
           onFileUpload={(file, extractedText) => {
             setUploadedFileName(file.name);
             if (extractedText) {
-              setUploadedDocumentText((prev) => (prev ? prev + '\\n\\n' + extractedText : extractedText));
+              setUploadedDocumentText((prev) => (prev ? prev + '\n\n' + extractedText : extractedText));
             }
           }}
         />

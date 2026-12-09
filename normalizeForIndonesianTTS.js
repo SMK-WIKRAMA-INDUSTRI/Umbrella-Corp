@@ -99,12 +99,34 @@ export function normalizeForIndonesianTTS(text) {
   if (text == null) return "";
   let s = String(text);
 
-  // Hapus markdown: **, #, *, _, bullet
+  // Hapus catatan panggung / nada suara dalam bintang atau kurung
+  s = s.replace(/\*\s*\([^)]*\)\s*\*?/g, " ");
+  s = s.replace(
+    /\([^)]*\b(?:nada|suara|jeda|senyum|tersenyum|hangat|intonasi|menunggu|responsif|pause|tone|lembut|pelan|tertawa|menghela)\b[^)]*\)/gi,
+    " ",
+  );
+  s = s.replace(/\[[^\]]*\]/g, " ");
+
+  // Hapus markdown: **, #, *, _, bullet, kutip dialog
   s = s.replace(/\*\*/g, "");
   s = s.replace(/#{1,6}/g, "");
-  s = s.replace(/[*_`~]/g, " ");
+  s = s.replace(/[*_`~"]/g, " ");
   s = s.replace(/^\s*[-•*]\s+/gm, "");
   s = s.replace(/•/g, " ");
+
+  // Naturalisasi singkatan & simbol agar terdengar halus seperti manusia
+  s = s.replace(/\bBapak\s*\/\s*Ibu\b/gi, "Bapak atau Ibu");
+  s = s.replace(/\bdr\.\s*/gi, "dokter ");
+  s = s.replace(/\bSp\.PD\b/gi, "spesialis penyakit dalam");
+  s = s.replace(/\bSp\.A(?:\(K\))?\b/gi, "spesialis anak");
+  s = s.replace(/\bSp\.JP(?:\(K\))?\b/gi, "spesialis jantung");
+  s = s.replace(/\bSp\.OG(?:\(K\))?\b/gi, "spesialis kandungan");
+  s = s.replace(/\bSp\.B\b/gi, "spesialis bedah");
+  s = s.replace(/\bSp\.S\b/gi, "spesialis saraf");
+  s = s.replace(/\bSp\.KK\b/gi, "spesialis kulit");
+  s = s.replace(/\bLt\.\s*(\d+)/gi, "lantai $1");
+  s = s.replace(/\bRp\.?\s*([\d.]+)\b/gi, "$1 rupiah");
+  s = s.replace(/\//g, " atau ");
 
   // Hapus emoji
   s = s.replace(

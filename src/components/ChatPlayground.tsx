@@ -18,20 +18,25 @@ import {
   ZoomOut,
   Info,
   Mic,
+  MicOff,
   PhoneOff,
   Loader2,
+  Captions,
 } from 'lucide-react';
 import { UmbrellaLogo } from './UmbrellaLogo';
-import { stripMarkdown } from '../services/chatEngine';
+import {
+  stripMarkdown,
+  getIndonesianGreetingForNow,
+  getTimeZoneLabel,
+} from '../services/chatEngine';
 import {
   startSmartSpeechRecognition,
   startBargeInDetector,
   forceStopAllMicrophones,
   synthesizeSpeech,
-  synthesizeSpeechResponse,
   SmartSTTController,
 } from '../services/speechService';
-import { callOpenRouter } from '../services/openRouterService';
+import { callOpenRouter, callOpenRouterStream } from '../services/openRouterService';
 
 export interface ChatItem {
   id: string;
@@ -45,6 +50,7 @@ interface ChatPlaygroundProps {
   messages: ChatItem[];
   isLoading: boolean;
   onSendMessage: (query: string) => Promise<string>;
+  onRecordVoiceTurn?: (userText: string, aiText: string) => void;
   onClearChat: () => void;
   context?: string;
   uploadedFileName?: string | null;
@@ -55,6 +61,7 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
   messages,
   isLoading,
   onSendMessage,
+  onRecordVoiceTurn,
   onClearChat,
   context = '',
   uploadedFileName,
@@ -75,10 +82,14 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
   const [sttMessage, setSttMessage] = useState<string | null>(null);
   const [isVoiceCallDialogOpen, setIsVoiceCallDialogOpen] = useState(false);
   const [isVoiceCallActive, setIsVoiceCallActive] = useState(false);
+  const [isMicMuted, setIsMicMuted] = useState(false);
   const [voiceCallPhase, setVoiceCallPhase] = useState<
-    'ready' | 'listening' | 'transcribing' | 'thinking' | 'speaking' | 'error'
+    'ready' | 'ringing' | 'listening' | 'transcribing' | 'thinking' | 'speaking' | 'error'
   >('ready');
   const [voiceCallError, setVoiceCallError] = useState<string | null>(null);
+  const [voiceLastTranscript, setVoiceLastTranscript] = useState<string>('');
+  const [voiceLastReply, setVoiceLastReply] = useState<string>('');
+  const [showVoiceCaptions, setShowVoiceCaptions] = useState<boolean>(true);
   const [callSeconds, setCallSeconds] = useState(0);
 
   const chatBottomRef = useRef<HTMLDivElement>(null);
@@ -89,17 +100,27 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
   const speakingIdRef = useRef<string | null>(null);
   const audioStopResolverRef = useRef<(() => void) | null>(null);
   const bargeInMonitorRef = useRef<{ stop: () => void } | null>(null);
+  const orbRef = useRef<HTMLDivElement | null>(null);
+  const orbPulseTimeoutRef = useRef<any>(null);
+  const playbackAudioCtxRef = useRef<AudioContext | null>(null);
   const callTurnIdRef = useRef(0);
-  const lineAudioRef = useRef<Map<string, Blob>>(new Map());
   const voiceHistoryRef = useRef<Array<{ role: 'user' | 'model'; text: string }>>([]);
   const voiceCallActiveRef = useRef(false);
+  const isMicMutedRef = useRef(false);
   const startVoiceListeningRef = useRef<(() => Promise<void>) | null>(null);
+
+  const setOrbLevel = (level: number) => {
+    if (orbRef.current) {
+      orbRef.current.style.setProperty('--orb-level', Math.max(0, Math.min(1, level)).toFixed(3));
+    }
+  };
 
   const stopVoiceAudio = () => {
     bargeInMonitorRef.current?.stop();
     bargeInMonitorRef.current = null;
     audioStopResolverRef.current?.();
     audioStopResolverRef.current = null;
+    setOrbLevel(0);
     if (voiceAudioRef.current) {
       voiceAudioRef.current.pause();
       voiceAudioRef.current = null;
@@ -247,50 +268,6 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
     return chunks;
   };
 
-  const AGENT_NAME = 'Asisten layanan pelanggan AI Umbrella';
-  const INSTANT_CHECKING_LINE = 'Oke, baik Bapak atau Ibu, akan kami periksa dahulu ya.';
-  const CHECKING_LINES = [INSTANT_CHECKING_LINE];
-  const STILL_CHECKING_LINE = 'Mohon ditunggu sebentar lagi ya, masih kami periksa.';
-  const THANKS_FOR_WAITING_LINES = [
-    'Terima kasih sudah menunggu ya.',
-    'Baik, terima kasih telah menunggu.',
-  ];
-  const STILL_CHECKING_DELAY_MS = 5000;
-  const SMALL_TALK = /^(halo|hai|oke|ok|baik|siap|sip|iya|ya|makasih|terima kasih)\b/i;
-
-  const pickRandom = (items: string[]) => items[Math.floor(Math.random() * items.length)];
-
-  const needsChecking = (question: string) => !SMALL_TALK.test(question.trim());
-
-  const settlesWithin = <T,>(promise: Promise<T>, ms: number): Promise<boolean> => {
-    const settled = promise.then(() => true, () => true);
-    const timeout = new Promise<boolean>((resolve) => setTimeout(() => resolve(false), ms));
-    return Promise.race([settled, timeout]);
-  };
-
-  const getVoiceGreeting = (): string => {
-    const hour = new Date().getHours();
-    let time = 'malam';
-    if (hour >= 4 && hour < 11) time = 'pagi';
-    else if (hour >= 11 && hour < 15) time = 'siang';
-    else if (hour >= 15 && hour < 18) time = 'sore';
-
-    return `Halo, selamat ${time}! Dengan ${AGENT_NAME}. Ada yang bisa saya bantu?`;
-  };
-
-  const preloadLines = async () => {
-    const lines = [...CHECKING_LINES, STILL_CHECKING_LINE, ...THANKS_FOR_WAITING_LINES];
-    await Promise.allSettled(lines.map((line) => getLineAudio(line)));
-  };
-
-  const getLineAudio = async (line: string): Promise<Blob> => {
-    const cached = lineAudioRef.current.get(line);
-    if (cached) return cached;
-    const blob = await synthesizeSpeech(line);
-    lineAudioRef.current.set(line, blob);
-    return blob;
-  };
-
   const pauseListening = () => {
     sttControllerRef.current?.pause?.();
   };
@@ -307,39 +284,15 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
     return audio;
   };
 
-  const streamAudio = (response: Response): HTMLAudioElement => {
-    const mediaSource = new MediaSource();
-    const objectUrl = URL.createObjectURL(mediaSource);
-    const audio = new Audio(objectUrl);
-    mediaSource.addEventListener('sourceopen', async () => {
-      try {
-        const buffer = mediaSource.addSourceBuffer('audio/mpeg');
-        const reader = response.body!.getReader();
-        for (;;) {
-          if (!voiceCallActiveRef.current) break;
-          const { done, value } = await reader.read();
-          if (done) break;
-          buffer.appendBuffer(value);
-          await new Promise<void>((resolve) =>
-            buffer.addEventListener('updateend', () => resolve(), { once: true }),
-          );
-        }
-        if (mediaSource.readyState === 'open') {
-          mediaSource.endOfStream();
-        }
-      } catch {
-        if (mediaSource.readyState === 'open') {
-          try {
-            mediaSource.endOfStream('network');
-          } catch (_) {}
-        }
-      }
-    }, { once: true });
-    audio.addEventListener('ended', () => URL.revokeObjectURL(objectUrl), { once: true });
-    return audio;
-  };
-
-  const playAudioElement = (audio: HTMLAudioElement, revokeUrl?: string): Promise<boolean> => {
+  const playAudioElement = (
+    audio: HTMLAudioElement,
+    revokeUrl?: string,
+    syncHooks?: {
+      estimatedDurationSec?: number;
+      onPlaying?: () => void;
+      onProgress?: (ratio: number) => void;
+    },
+  ): Promise<boolean> => {
     return new Promise((resolve) => {
       // Hentikan audio sebelumnya agar tidak terjadi suara ganda (double speak)
       if (voiceAudioRef.current && voiceAudioRef.current !== audio) {
@@ -356,10 +309,78 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
       }
 
       let settled = false;
+      let orbRaf = 0;
+      let progressRaf = 0;
+      let maxRatio = 0;
+      let analyserNode: AnalyserNode | null = null;
+      let sourceNode: MediaElementAudioSourceNode | null = null;
       voiceAudioRef.current = audio;
+
+      const startOrbReactive = () => {
+        syncHooks?.onPlaying?.();
+
+        if (syncHooks?.onProgress) {
+          const estSec = Math.max(1.2, syncHooks.estimatedDurationSec || 2.5);
+          const tickProgress = () => {
+            if (settled) return;
+            const dur =
+              Number.isFinite(audio.duration) && audio.duration > 0
+                ? audio.duration
+                : estSec;
+            const rawRatio =
+              Number.isFinite(audio.duration) && audio.duration > 0
+                ? Math.min(1, (audio.currentTime + 0.08) / dur)
+                : Math.min(0.95, (audio.currentTime + 0.08) / dur);
+            if (rawRatio > maxRatio) {
+              maxRatio = rawRatio;
+              syncHooks.onProgress?.(maxRatio);
+            }
+            progressRaf = requestAnimationFrame(tickProgress);
+          };
+          progressRaf = requestAnimationFrame(tickProgress);
+        }
+
+        try {
+          const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+          if (!AudioCtx) return;
+          if (!playbackAudioCtxRef.current || playbackAudioCtxRef.current.state === 'closed') {
+            playbackAudioCtxRef.current = new AudioCtx();
+          }
+          const ctx = playbackAudioCtxRef.current;
+          if (ctx.state === 'suspended') {
+            void ctx.resume();
+          }
+          sourceNode = ctx.createMediaElementSource(audio);
+          analyserNode = ctx.createAnalyser();
+          analyserNode.fftSize = 64;
+          sourceNode.connect(analyserNode);
+          analyserNode.connect(ctx.destination);
+          const bins = new Uint8Array(analyserNode.frequencyBinCount);
+          const pump = () => {
+            if (settled || !analyserNode) return;
+            analyserNode.getByteFrequencyData(bins);
+            let sum = 0;
+            for (let i = 0; i < bins.length; i++) sum += bins[i];
+            const avg = sum / (bins.length * 255);
+            setOrbLevel(Math.min(1, avg * 2.4));
+            orbRaf = requestAnimationFrame(pump);
+          };
+          orbRaf = requestAnimationFrame(pump);
+        } catch {
+          // Fallback jika MediaElementSource tidak tersedia
+        }
+      };
+
       const finish = (ok: boolean) => {
         if (settled) return;
         settled = true;
+        if (orbRaf) cancelAnimationFrame(orbRaf);
+        if (progressRaf) cancelAnimationFrame(progressRaf);
+        setOrbLevel(0);
+        try {
+          sourceNode?.disconnect();
+          analyserNode?.disconnect();
+        } catch (_) {}
         if (audioStopResolverRef.current === forceStop) {
           audioStopResolverRef.current = null;
         }
@@ -376,7 +397,11 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
       };
       audioStopResolverRef.current = forceStop;
 
-      audio.onended = () => finish(true);
+      audio.addEventListener('playing', startOrbReactive, { once: true });
+      audio.onended = () => {
+        syncHooks?.onProgress?.(1);
+        finish(true);
+      };
       audio.onerror = () => finish(false);
       audio.play().catch(() => finish(false));
     });
@@ -387,45 +412,54 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
     return playAudioElement(audio);
   };
 
-  const streamSpeechResponse = async (response: Response): Promise<boolean> => {
-    const contentType = response.headers.get('content-type') || '';
-    const canStreamMse =
-      contentType.includes('mpeg') &&
-      typeof MediaSource !== 'undefined' &&
-      MediaSource.isTypeSupported('audio/mpeg') &&
-      response.body;
-
-    const backup = response.clone();
-
-    if (!canStreamMse || !response.body) {
-      const blob = await backup.blob();
-      return playAudioBlob(blob);
-    }
-
-    const audio = streamAudio(response);
-    const played = await playAudioElement(audio);
-    if (played) return true;
-
-    // Fallback ke Blob jika streaming MediaSource gagal diputar
+  const playRingbackTone = async (durationMs = 1050): Promise<void> => {
     try {
-      const blob = await backup.blob();
-      const fallbackAudio = createAgentAudio(blob);
-      return await playAudioElement(fallbackAudio);
+      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const gain = ctx.createGain();
+      gain.gain.value = 0;
+      gain.connect(ctx.destination);
+
+      const osc1 = ctx.createOscillator();
+      const osc2 = ctx.createOscillator();
+      osc1.frequency.value = 425;
+      osc2.frequency.value = 440;
+      osc1.connect(gain);
+      osc2.connect(gain);
+
+      const now = ctx.currentTime;
+      // Dua dering lembut khas nada sambung telepon (~1 detik)
+      gain.gain.setValueAtTime(0.035, now);
+      gain.gain.setValueAtTime(0, now + 0.42);
+      gain.gain.setValueAtTime(0.035, now + 0.6);
+      gain.gain.setValueAtTime(0, now + 1.02);
+
+      osc1.start(now);
+      osc2.start(now);
+      osc1.stop(now + 1.05);
+      osc2.stop(now + 1.05);
+
+      await new Promise((r) => setTimeout(r, durationMs));
+      await ctx.close().catch(() => {});
     } catch {
-      return false;
+      // Abaikan jika browser memblokir AudioContext
     }
   };
 
   const speakVoiceReply = async (
     text: string,
-    fromCache = false,
     allowBargeIn = true,
+    syncHooks?: {
+      onPlaying?: () => void;
+      onRevealedText?: (revealed: string) => void;
+    },
   ): Promise<boolean> => {
     pauseListening();
     const myTurnId = callTurnIdRef.current;
 
-    if (allowBargeIn && voiceCallActiveRef.current) {
-      bargeInMonitorRef.current?.stop();
+    const activateBargeIn = () => {
+      if (!allowBargeIn || !voiceCallActiveRef.current || isMicMutedRef.current || bargeInMonitorRef.current) return;
       void startBargeInDetector(() => {
         if (!voiceCallActiveRef.current || callTurnIdRef.current !== myTurnId) return;
         callTurnIdRef.current++;
@@ -438,27 +472,58 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
           monitor.stop();
         }
       });
-    }
+    };
 
     try {
-      const cachedBlob = fromCache ? lineAudioRef.current.get(text) : undefined;
-      if (cachedBlob) {
-        return await playAudioBlob(cachedBlob);
-      }
-
-      const deepgramChunks = splitSpeechChunks(text, 900);
+      // Kirim seluruh jawaban dalam 1 stream TTS tunggal agar suara Clara 100% konsisten dari awal hingga akhir
+      const deepgramChunks = splitSpeechChunks(text, 1400);
       if (deepgramChunks.length === 0) return true;
 
-      // 1. Utamakan Deepgram TTS v2 (flux-fitri-id) streaming audio
+      let completedPrefix = '';
+      let notifiedPlaying = false;
+
       try {
         for (const chunk of deepgramChunks) {
           if (!voiceCallActiveRef.current || callTurnIdRef.current !== myTurnId) return false;
-          const response = await synthesizeSpeechResponse(chunk);
-          if (!voiceCallActiveRef.current || callTurnIdRef.current !== myTurnId) return false;
-          const played = await streamSpeechResponse(response);
+          const words = chunk.split(/\s+/).filter(Boolean);
+          const ttsUrl = `/api/tts?text=${encodeURIComponent(chunk)}`;
+          const audio = new Audio(ttsUrl);
+          audio.preload = 'auto';
+          audio.addEventListener('playing', activateBargeIn, { once: true });
+          const played = await playAudioElement(audio, undefined, {
+            estimatedDurationSec: Math.max(1.2, chunk.length / 15),
+            onPlaying: () => {
+              if (!voiceCallActiveRef.current || callTurnIdRef.current !== myTurnId) return;
+              if (!notifiedPlaying) {
+                notifiedPlaying = true;
+                syncHooks?.onPlaying?.();
+              }
+              if (words.length > 0 && syncHooks?.onRevealedText) {
+                const initialCount = Math.min(words.length, 2);
+                const partialChunk = words.slice(0, initialCount).join(' ');
+                syncHooks.onRevealedText(
+                  completedPrefix ? `${completedPrefix} ${partialChunk}` : partialChunk,
+                );
+              }
+            },
+            onProgress: (ratio) => {
+              if (!voiceCallActiveRef.current || callTurnIdRef.current !== myTurnId) return;
+              if (!syncHooks?.onRevealedText || words.length === 0) return;
+              const visibleCount = Math.max(
+                1,
+                Math.min(words.length, Math.ceil(ratio * words.length)),
+              );
+              const partialChunk = words.slice(0, visibleCount).join(' ');
+              syncHooks.onRevealedText(
+                completedPrefix ? `${completedPrefix} ${partialChunk}` : partialChunk,
+              );
+            },
+          });
           if (!played) {
+            if (!voiceCallActiveRef.current || callTurnIdRef.current !== myTurnId) return false;
             throw new Error('Gagal memutar audio Deepgram.');
           }
+          completedPrefix = completedPrefix ? `${completedPrefix} ${chunk}` : chunk;
         }
         return true;
       } catch (dgErr) {
@@ -477,61 +542,48 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
     }
   };
 
-  const sayWhileChecking = async (line: string, myTurnId: number) => {
-    if (!voiceCallActiveRef.current || callTurnIdRef.current !== myTurnId) return;
-    setVoiceCallPhase('speaking');
-    await speakVoiceReply(line, true, true);
-    if (voiceCallActiveRef.current && callTurnIdRef.current === myTurnId) {
-      setVoiceCallPhase('thinking');
-    }
-  };
-
   const handleVoiceQuery = async (transcript: string) => {
     if (!voiceCallActiveRef.current) return;
 
     const myTurnId = ++callTurnIdRef.current;
     sttControllerRef.current = null;
     setVoiceCallError(null);
+    setVoiceLastTranscript(transcript);
+    setVoiceLastReply('');
+    setOrbLevel(0);
     setVoiceCallPhase('thinking');
 
-    const replyPromise = callOpenRouter({
-      userQuery: transcript,
-      chatHistory: voiceHistoryRef.current,
-      context,
-      voiceMode: true,
-    });
-
     try {
-      // Jika AI menjawab cepat (<= 1 detik), langsung putar jawaban utama tanpa jeda kalimat pengisi.
-      // Jika > 1 detik, langsung putar "Oke, baik Bapak atau Ibu, akan kami periksa dahulu ya." sambil menunggu.
-      if (needsChecking(transcript) && !(await settlesWithin(replyPromise, 1000))) {
-        if (!voiceCallActiveRef.current || callTurnIdRef.current !== myTurnId) return;
-        await sayWhileChecking(INSTANT_CHECKING_LINE, myTurnId);
-        if (
-          voiceCallActiveRef.current &&
-          callTurnIdRef.current === myTurnId &&
-          !(await settlesWithin(replyPromise, STILL_CHECKING_DELAY_MS))
-        ) {
-          await sayWhileChecking(STILL_CHECKING_LINE, myTurnId);
-        }
-      }
-
-      const rawReply = await replyPromise;
+      const reply = await callOpenRouterStream({
+        userQuery: transcript,
+        chatHistory: voiceHistoryRef.current,
+        context,
+        voiceMode: true,
+      });
       if (!voiceCallActiveRef.current || callTurnIdRef.current !== myTurnId) return;
 
-      const reply = rawReply;
-
       voiceHistoryRef.current = [
-        ...voiceHistoryRef.current.slice(-10),
+        ...voiceHistoryRef.current.slice(-18),
         { role: 'user', text: transcript },
-        { role: 'model', text: rawReply },
+        { role: 'model', text: reply },
       ];
+      onRecordVoiceTurn?.(transcript, reply);
 
-      setVoiceCallPhase('speaking');
-      const spoken = await speakVoiceReply(reply, false, true);
+      // Tahan caption hingga audio benar-benar mulai berbunyi ('playing'), lalu munculkan kata demi kata seiring suara Clara
+      await speakVoiceReply(reply, true, {
+        onPlaying: () => {
+          if (voiceCallActiveRef.current && callTurnIdRef.current === myTurnId) {
+            setVoiceCallPhase('speaking');
+          }
+        },
+        onRevealedText: (revealed) => {
+          if (voiceCallActiveRef.current && callTurnIdRef.current === myTurnId) {
+            setVoiceLastReply(revealed);
+          }
+        },
+      });
       if (voiceCallActiveRef.current && callTurnIdRef.current === myTurnId) {
-        // Tunggu sebentar agar audio/STT sebelumnya benar-benar selesai, lalu dengarkan lagi.
-        await new Promise((resolve) => setTimeout(resolve, 400));
+        await new Promise((resolve) => setTimeout(resolve, 100));
         if (voiceCallActiveRef.current && callTurnIdRef.current === myTurnId) {
           await startVoiceListeningRef.current?.();
         }
@@ -547,6 +599,13 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
 
   const startVoiceListening = async () => {
     if (!voiceCallActiveRef.current) return;
+    setVoiceLastReply('');
+    setVoiceLastTranscript('');
+    if (isMicMutedRef.current) {
+      setOrbLevel(0);
+      setVoiceCallPhase('listening');
+      return;
+    }
 
     sttControllerRef.current?.cancel();
     sttControllerRef.current = null;
@@ -554,6 +613,15 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
     try {
       const controller = await startSmartSpeechRecognition({
         forceDeepgram: false,
+        silenceStopMs: 480,
+        onInterimResult: (interim) => {
+          if (voiceCallActiveRef.current) {
+            setVoiceLastTranscript(interim);
+            setOrbLevel(0.45 + Math.min(0.4, (interim.length % 7) * 0.06));
+            if (orbPulseTimeoutRef.current) clearTimeout(orbPulseTimeoutRef.current);
+            orbPulseTimeoutRef.current = setTimeout(() => setOrbLevel(0.12), 220);
+          }
+        },
         onFinalResult: (transcript) => {
           void handleVoiceQuery(transcript);
         },
@@ -625,25 +693,85 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
     }
 
     voiceCallActiveRef.current = true;
-    voiceHistoryRef.current = [];
+    isMicMutedRef.current = false;
+    setIsMicMuted(false);
+    // Warisi riwayat percakapan roomchat saat ini agar AI telepon langsung mengenal konteks (mis. nama user)
+    voiceHistoryRef.current = messages
+      .filter((m) => !m.isError)
+      .slice(-20)
+      .map((m) => ({
+        role: m.sender === 'user' ? ('user' as const) : ('model' as const),
+        text: m.text,
+      }));
     setIsVoiceCallActive(true);
     setVoiceCallError(null);
+    setVoiceLastTranscript('');
+    setVoiceLastReply('');
+    setVoiceCallPhase('ringing');
 
-    void preloadLines();
+    const myTurnId = ++callTurnIdRef.current;
+    try {
+      const timeGreeting = getIndonesianGreetingForNow();
+      // Mainkan nada sambung telepon sambil menyiapkan sapaan AI secara paralel
+      const [greetingText] = await Promise.all([
+        callOpenRouter({
+          userQuery: `Saya baru saja memulai panggilan telepon dengan Anda. Sapa saya dengan "${timeGreeting}" secara singkat, alami, dan ramah dalam satu kalimat saja, sebutkan nama Anda Clara dari RS Umbrella, lalu tanyakan ada yang bisa dibantu.`,
+          chatHistory: voiceHistoryRef.current,
+          context,
+          voiceMode: true,
+        }),
+        playRingbackTone(1050),
+      ]);
+      if (!voiceCallActiveRef.current || callTurnIdRef.current !== myTurnId) return;
+      voiceHistoryRef.current = [
+        ...voiceHistoryRef.current.slice(-18),
+        { role: 'model', text: greetingText },
+      ];
+      await speakVoiceReply(greetingText, false, {
+        onPlaying: () => {
+          if (voiceCallActiveRef.current && callTurnIdRef.current === myTurnId) {
+            setVoiceCallPhase('speaking');
+          }
+        },
+        onRevealedText: (revealed) => {
+          if (voiceCallActiveRef.current && callTurnIdRef.current === myTurnId) {
+            setVoiceLastReply(revealed);
+          }
+        },
+      });
+    } catch (err) {
+      if (!voiceCallActiveRef.current || callTurnIdRef.current !== myTurnId) return;
+      setVoiceCallError(
+        err instanceof Error ? err.message : 'Gagal terhubung ke Asisten AI.',
+      );
+      setVoiceCallPhase('error');
+      return;
+    }
 
-    const greetingText = getVoiceGreeting();
-    setVoiceCallPhase('speaking');
-
-    const greeted = await speakVoiceReply(greetingText);
-    if (voiceCallActiveRef.current) {
-      // Beri jeda agar mikrofon/barge-in detector sepenuhnya dilepas sebelum STT dimulai.
-      await new Promise((resolve) => setTimeout(resolve, 400));
+    if (voiceCallActiveRef.current && callTurnIdRef.current === myTurnId) {
+      await new Promise((resolve) => setTimeout(resolve, 120));
       await startVoiceListeningRef.current?.();
+    }
+  };
+
+  const handleToggleMicMute = () => {
+    const nextMuted = !isMicMutedRef.current;
+    isMicMutedRef.current = nextMuted;
+    setIsMicMuted(nextMuted);
+    if (nextMuted) {
+      sttControllerRef.current?.cancel();
+      sttControllerRef.current = null;
+      bargeInMonitorRef.current?.stop();
+      bargeInMonitorRef.current = null;
+    } else if (voiceCallActiveRef.current && voiceCallPhase === 'listening') {
+      void startVoiceListeningRef.current?.();
     }
   };
 
   const handleEndVoiceCall = () => {
     voiceCallActiveRef.current = false;
+    isMicMutedRef.current = false;
+    setIsMicMuted(false);
     callTurnIdRef.current++;
     voiceHistoryRef.current = [];
     setIsVoiceCallActive(false);
@@ -830,19 +958,27 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
     }
     setSpeakingId(id);
     try {
-      const blob = await synthesizeSpeech(cleanSpeech);
-      if (speakingIdRef.current !== id) return; // dibatalkan
-      const url = URL.createObjectURL(blob);
-      const audio = new Audio(url);
+      let audio: HTMLAudioElement;
+      let revokeAfter: string | null = null;
+      if (cleanSpeech.length <= 1200) {
+        audio = new Audio(`/api/tts?text=${encodeURIComponent(cleanSpeech)}`);
+        audio.preload = 'auto';
+      } else {
+        const blob = await synthesizeSpeech(cleanSpeech);
+        if (speakingIdRef.current !== id) return; // dibatalkan
+        const url = URL.createObjectURL(blob);
+        revokeAfter = url;
+        audio = new Audio(url);
+      }
       speakAudioRef.current = audio;
       audio.onended = () => {
-        URL.revokeObjectURL(url);
+        if (revokeAfter) URL.revokeObjectURL(revokeAfter);
         speakAudioRef.current = null;
         speakingIdRef.current = null;
         setSpeakingId(null);
       };
       audio.onerror = () => {
-        URL.revokeObjectURL(url);
+        if (revokeAfter) URL.revokeObjectURL(revokeAfter);
         speakAudioRef.current = null;
         speakingIdRef.current = null;
         setSpeakingId(null);
@@ -1253,9 +1389,8 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
             <button
               type="button"
               onClick={() => {
-                setVoiceCallError(null);
-                setVoiceCallPhase('ready');
                 setIsVoiceCallDialogOpen(true);
+                void handleStartVoiceCall();
               }}
               disabled={isLoading || isListening || isTranscribing || isVoiceCallActive}
               className="flex-shrink-0 inline-flex min-h-10 items-center space-x-1.5 px-3 py-2 rounded-lg bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs font-semibold whitespace-nowrap transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E11D48] focus-visible:ring-offset-2"
@@ -1472,153 +1607,268 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
       </div>
 
       {isVoiceCallDialogOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/50 backdrop-blur-xs p-4">
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="voice-call-title"
-            className="w-full max-w-md overflow-hidden rounded-2xl bg-white text-[#0F172A] border border-[#E2E8F0] shadow-xl"
-          >
-            {/* Header — selaras dengan PlaygroundHeader & bubble chat */}
-            <div className="flex items-center justify-between border-b border-[#E2E8F0] bg-[#F8FAFC] px-5 py-4">
-              <div className="flex items-center gap-3">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#E11D48] text-white">
-                  <UmbrellaLogo size={20} />
-                </div>
-                <div>
-                  <h2 id="voice-call-title" className="text-sm font-semibold text-[#0F172A]">
-                    Umbrella Customer AI
-                  </h2>
-                  <p className="text-xs text-[#64748B]">Asisten layanan virtual</p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2">
-                {isVoiceCallActive && (
-                  <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1 font-mono text-xs font-medium tabular-nums text-[#0F172A]">
-                    <span className="h-2 w-2 rounded-full bg-[#E11D48]" />
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="voice-call-title"
+          className="fixed inset-0 z-[100] flex flex-col justify-between bg-[#FFFFFF]/95 backdrop-blur-2xl text-[#0F172A] animate-fade-in select-none"
+        >
+          {/* Minimalist Top Bar (ChatGPT Voice Mode style) */}
+          <div className="flex items-center justify-between px-6 pt-5 pb-2 max-w-2xl w-full mx-auto">
+            <div className="inline-flex items-center gap-2.5 rounded-full border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-1.5 shadow-2xs">
+              <UmbrellaLogo size={16} />
+              <span id="voice-call-title" className="text-xs font-semibold text-[#0F172A]">
+                Clara • RS Umbrella
+              </span>
+              <span className="text-[10.5px] font-medium text-[#64748B]">
+                {getTimeZoneLabel()}
+              </span>
+              {isVoiceCallActive && (
+                <>
+                  <span className="h-1 w-1 rounded-full bg-slate-300" />
+                  <span className="font-mono text-[11px] font-medium tabular-nums text-[#64748B]">
                     {String(Math.floor(callSeconds / 60)).padStart(2, '0')}:
                     {String(callSeconds % 60).padStart(2, '0')}
                   </span>
+                </>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowVoiceCaptions((v) => !v)}
+                aria-pressed={showVoiceCaptions}
+                title={showVoiceCaptions ? 'Sembunyikan teks' : 'Tampilkan teks'}
+                aria-label={showVoiceCaptions ? 'Sembunyikan teks' : 'Tampilkan teks'}
+                className={`flex h-9 w-9 items-center justify-center rounded-full border transition-colors ${
+                  showVoiceCaptions
+                    ? 'border-[#FECDD3] bg-rose-50 text-[#BE123C]'
+                    : 'border-[#E2E8F0] bg-white text-[#64748B] hover:text-[#0F172A]'
+                }`}
+              >
+                <Captions className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={handleCloseVoiceCallDialog}
+                aria-label="Tutup mode suara"
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-[#E2E8F0] bg-white text-[#64748B] hover:bg-slate-100 hover:text-[#0F172A] transition-colors"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+
+          {/* Centerpiece: Interactive Audio-Reactive ChatGPT Orb */}
+          <div className="flex-1 flex flex-col items-center justify-center px-6 text-center max-w-xl w-full mx-auto">
+            <button
+              type="button"
+              onClick={() => {
+                if (!isVoiceCallActive) {
+                  void handleStartVoiceCall();
+                } else if (voiceCallPhase === 'speaking') {
+                  callTurnIdRef.current++;
+                  stopVoiceAudio();
+                  void startVoiceListeningRef.current?.();
+                } else if (voiceCallPhase === 'error') {
+                  void startVoiceListeningRef.current?.();
+                }
+              }}
+              aria-label={
+                voiceCallPhase === 'speaking'
+                  ? 'Ketuk untuk menyela Clara'
+                  : 'Lingkaran interaktif suara Clara'
+              }
+              className="group relative flex items-center justify-center focus:outline-none my-4"
+            >
+              {/* Soft outer ambient halo */}
+              <div
+                aria-hidden="true"
+                className={`absolute -inset-8 rounded-full blur-2xl transition-all duration-500 ${
+                  voiceCallPhase === 'speaking'
+                    ? 'bg-rose-300/45 scale-110'
+                    : voiceCallPhase === 'listening' && !isMicMuted
+                      ? 'bg-rose-200/45 scale-105'
+                      : voiceCallPhase === 'thinking' || voiceCallPhase === 'ringing'
+                        ? 'bg-sky-200/40 animate-pulse'
+                        : 'bg-slate-200/40'
+                }`}
+              />
+
+              {/* Subtle reactive ripple ring */}
+              {(voiceCallPhase === 'ringing' ||
+                voiceCallPhase === 'speaking' ||
+                (voiceCallPhase === 'listening' && !isMicMuted)) && (
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-0 rounded-full border border-[#E11D48]/25 animate-ping"
+                  style={{ animationDuration: voiceCallPhase === 'speaking' ? '1.8s' : '2.4s' }}
+                />
+              )}
+
+              {/* The Interactive Fluid Orb */}
+              <div
+                ref={orbRef}
+                style={{
+                  transform: 'scale(calc(1 + var(--orb-level, 0) * 0.22))',
+                  background:
+                    voiceCallPhase === 'error'
+                      ? 'radial-gradient(circle at 35% 30%, #FDA4AF 0%, #E11D48 55%, #881337 100%)'
+                      : voiceCallPhase === 'listening' && isMicMuted
+                        ? 'radial-gradient(circle at 35% 30%, #F1F5F9 0%, #CBD5E1 60%, #94A3B8 100%)'
+                        : voiceCallPhase === 'thinking' || voiceCallPhase === 'transcribing' || voiceCallPhase === 'ringing'
+                          ? 'radial-gradient(circle at 30% 30%, #FFF1F2 0%, #FECDD3 38%, #FDA4AF 72%, #E11D48 100%)'
+                          : 'radial-gradient(circle at 32% 28%, #FFFFFF 0%, #FFE4E6 30%, #FB7185 68%, #BE123C 100%)',
+                }}
+                className={`relative h-44 w-44 sm:h-52 sm:w-52 rounded-full shadow-[0_24px_60px_-15px_rgba(225,29,72,0.45)] transition-[transform,box-shadow] duration-150 ease-out flex items-center justify-center overflow-hidden ${
+                  voiceCallPhase === 'thinking' || voiceCallPhase === 'ringing' ? 'animate-pulse' : ''
+                }`}
+              >
+                {/* Internal luminous cloud highlight (ChatGPT orb sheen) */}
+                <div
+                  aria-hidden="true"
+                  className={`absolute -top-6 -left-6 h-36 w-36 rounded-full bg-white/55 blur-xl transition-transform duration-1000 ${
+                    voiceCallPhase === 'speaking' || voiceCallPhase === 'thinking'
+                      ? 'animate-spin'
+                      : ''
+                  }`}
+                  style={{ animationDuration: '8s' }}
+                />
+                <div
+                  aria-hidden="true"
+                  className="absolute -bottom-8 -right-4 h-32 w-32 rounded-full bg-rose-900/20 blur-xl"
+                />
+                {voiceCallPhase === 'listening' && isMicMuted && (
+                  <MicOff className="relative z-10 h-10 w-10 text-slate-600" />
                 )}
+              </div>
+            </button>
+
+            {/* Minimal Status Text */}
+            <p className="mt-5 text-sm font-medium text-[#0F172A]" aria-live="polite">
+              {voiceCallPhase === 'ready' && 'Ketuk untuk mulai berbicara dengan Clara'}
+              {voiceCallPhase === 'ringing' && 'Menyambungkan dengan Clara...'}
+              {voiceCallPhase === 'listening' &&
+                (isMicMuted ? 'Mikrofon dibisukan' : 'Mendengarkan...')}
+              {voiceCallPhase === 'transcribing' && 'Memahami ucapan Anda...'}
+              {voiceCallPhase === 'thinking' && 'Clara sedang berpikir...'}
+              {voiceCallPhase === 'speaking' && 'Clara berbicara · ketuk bola untuk menyela'}
+              {voiceCallPhase === 'error' && 'Terjadi kendala koneksi'}
+            </p>
+
+            {voiceCallError && (
+              <p
+                role="alert"
+                className="mt-4 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-[#BE123C]"
+              >
+                {voiceCallError}
+              </p>
+            )}
+          </div>
+
+          {/* Live Movie-Style Subtitle Bar (Compact 1-2 lines, Sliding Window) */}
+          {(() => {
+            const toSubtitleSlice = (raw: string, maxWords = 14) => {
+              const clean = String(raw || '').replace(/\s+/g, ' ').trim();
+              if (!clean) return '';
+              const sentences = clean.split(/(?<=[.!?])\s+/);
+              const tail = sentences[sentences.length - 1] || clean;
+              const words = tail.split(' ');
+              if (words.length <= maxWords) return tail;
+              return `…${words.slice(-maxWords).join(' ')}`;
+            };
+
+            const isClaraSubtitle = voiceCallPhase === 'speaking' && Boolean(voiceLastReply);
+            const isUserSubtitle =
+              (voiceCallPhase === 'listening' ||
+                voiceCallPhase === 'transcribing' ||
+                voiceCallPhase === 'thinking') &&
+              Boolean(voiceLastTranscript);
+
+            const activeSubtitle = showVoiceCaptions
+              ? isClaraSubtitle
+                ? toSubtitleSlice(voiceLastReply, 14)
+                : isUserSubtitle
+                  ? toSubtitleSlice(voiceLastTranscript, 12)
+                  : ''
+              : '';
+
+            return (
+              <div
+                aria-live="polite"
+                className="px-6 pb-2 min-h-[3.5rem] flex items-end justify-center max-w-xl w-full mx-auto pointer-events-none"
+              >
+                {activeSubtitle && (
+                  <div
+                    className={`px-4 py-2 rounded-2xl text-center text-xs sm:text-sm leading-snug max-w-lg line-clamp-2 transition-opacity duration-200 ${
+                      isClaraSubtitle
+                        ? 'bg-[#0F172A]/85 text-white font-medium shadow-md backdrop-blur-md'
+                        : 'bg-slate-900/10 text-[#0F172A] font-normal'
+                    }`}
+                  >
+                    {activeSubtitle}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+
+          {/* Minimalist ChatGPT-style Bottom Controls */}
+          <div className="px-6 pb-8 pt-3 flex flex-col items-center gap-3 max-w-md w-full mx-auto">
+            <div className="flex items-center justify-center gap-6">
+              {!isVoiceCallActive ? (
                 <button
                   type="button"
-                  onClick={handleCloseVoiceCallDialog}
-                  className="rounded-lg p-2 text-[#64748B] hover:bg-slate-200/60 hover:text-[#0F172A] transition-colors"
-                  aria-label="Tutup percakapan suara"
+                  onClick={handleStartVoiceCall}
+                  className="inline-flex items-center justify-center gap-2.5 rounded-full bg-[#0F172A] hover:bg-slate-800 px-7 py-3.5 text-sm font-semibold text-white shadow-lg transition-all active:scale-95"
                 >
-                  <X className="h-4 w-4" />
+                  <Mic className="h-4 w-4" />
+                  Mulai Bicara
                 </button>
-              </div>
-            </div>
-
-            {/* Body */}
-            <div className="flex flex-col items-center px-6 py-8 text-center">
-              <div className="mb-5 flex h-20 w-20 items-center justify-center">
-                <div
-                  className={`flex h-20 w-20 items-center justify-center rounded-full border transition-colors ${
-                    voiceCallPhase === 'listening'
-                      ? 'border-[#E11D48] bg-[#E11D48] text-white ring-4 ring-rose-100'
-                      : voiceCallPhase === 'speaking'
-                        ? 'border-[#0F172A] bg-[#0F172A] text-white ring-4 ring-slate-100'
-                        : 'border-[#E2E8F0] bg-[#F8FAFC] text-[#0F172A]'
-                  }`}
-                >
-                  {voiceCallPhase === 'listening' ? (
-                    <Mic className="h-7 w-7 stroke-[1.75]" />
-                  ) : voiceCallPhase === 'speaking' ? (
-                    <Volume2 className="h-7 w-7 stroke-[1.75]" />
-                  ) : voiceCallPhase === 'thinking' || voiceCallPhase === 'transcribing' ? (
-                    <Loader2 className="h-7 w-7 animate-spin text-[#E11D48]" />
-                  ) : (
-                    <PhoneCall className="h-7 w-7 stroke-[1.75]" />
-                  )}
-                </div>
-              </div>
-
-              {(voiceCallPhase === 'listening' || voiceCallPhase === 'speaking') && (
-                <div className="mb-3 flex items-end justify-center gap-1 h-4" aria-hidden="true">
-                  {[0.45, 0.9, 0.65, 1, 0.55, 0.85, 0.45].map((scale, i) => (
-                    <span
-                      key={i}
-                      style={{
-                        height: `${Math.round(scale * 16)}px`,
-                        animationDelay: `${i * 90}ms`,
-                      }}
-                      className={`w-1 rounded-full animate-pulse ${
-                        voiceCallPhase === 'listening' ? 'bg-[#E11D48]' : 'bg-[#0F172A]'
-                      }`}
-                    />
-                  ))}
-                </div>
-              )}
-
-              <p className="text-base font-semibold text-[#0F172A]" aria-live="polite">
-                {voiceCallPhase === 'ready' && 'Panggilan dengan asisten AI'}
-                {voiceCallPhase === 'listening' && 'Mendengarkan pertanyaan Anda'}
-                {voiceCallPhase === 'transcribing' && 'Memproses ucapan Anda'}
-                {voiceCallPhase === 'thinking' && 'Menyiapkan jawaban'}
-                {voiceCallPhase === 'speaking' && 'Asisten AI sedang menjawab'}
-                {voiceCallPhase === 'error' && 'Koneksi terganggu'}
-              </p>
-
-              <p className="mt-1.5 text-xs leading-relaxed text-[#64748B] max-w-xs">
-                {voiceCallPhase === 'ready' &&
-                  'Mulai panggilan untuk berbicara langsung seputar jadwal dokter, kamar rawat inap, atau BPJS.'}
-                {voiceCallPhase === 'listening' &&
-                  'Silakan berbicara, sistem otomatis memproses setelah Anda selesai.'}
-                {voiceCallPhase === 'speaking' &&
-                  'Anda dapat memotong pembicaraan kapan saja untuk bertanya lagi.'}
-                {(voiceCallPhase === 'thinking' || voiceCallPhase === 'transcribing') &&
-                  'Mohon tunggu sebentar.'}
-              </p>
-
-              {voiceCallError && (
-                <p
-                  role="alert"
-                  className="mt-4 w-full rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-[#BE123C]"
-                >
-                  {voiceCallError}
-                </p>
-              )}
-
-              <div className="mt-6 flex w-full flex-col gap-2 sm:flex-row sm:justify-center">
-                {!isVoiceCallActive ? (
+              ) : (
+                <>
                   <button
                     type="button"
-                    onClick={handleStartVoiceCall}
-                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#E11D48] px-5 py-2.5 text-sm font-medium text-white hover:bg-[#BE123C] transition-colors"
+                    onClick={handleToggleMicMute}
+                    aria-label={isMicMuted ? 'Aktifkan Mikrofon' : 'Bisukan Mikrofon'}
+                    title={isMicMuted ? 'Aktifkan Mikrofon' : 'Bisukan Mikrofon'}
+                    className={`flex h-14 w-14 items-center justify-center rounded-full border shadow-sm transition-all active:scale-95 ${
+                      isMicMuted
+                        ? 'border-rose-200 bg-rose-50 text-[#BE123C]'
+                        : 'border-[#E2E8F0] bg-white text-[#0F172A] hover:bg-slate-50'
+                    }`}
                   >
-                    <PhoneCall className="h-4 w-4" />
-                    Mulai panggilan
+                    {isMicMuted ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
                   </button>
-                ) : (
-                  <>
-                    {voiceCallPhase === 'error' && (
-                      <button
-                        type="button"
-                        onClick={() => void startVoiceListeningRef.current?.()}
-                        className="rounded-xl border border-[#E2E8F0] bg-white px-4 py-2.5 text-sm font-medium text-[#0F172A] hover:bg-[#F8FAFC] transition-colors"
-                      >
-                        Coba lagi
-                      </button>
-                    )}
+
+                  {voiceCallPhase === 'error' && (
                     <button
                       type="button"
-                      onClick={handleEndVoiceCall}
-                      className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#0F172A] px-5 py-2.5 text-sm font-medium text-white hover:bg-slate-800 transition-colors"
+                      onClick={() => void startVoiceListeningRef.current?.()}
+                      aria-label="Coba lagi"
+                      title="Coba lagi"
+                      className="flex h-14 w-14 items-center justify-center rounded-full border border-[#E2E8F0] bg-white text-[#0F172A] hover:bg-slate-50 shadow-sm transition-all active:scale-95"
                     >
-                      <PhoneOff className="h-4 w-4" />
-                      Akhiri panggilan
+                      <RotateCcw className="h-5 w-5" />
                     </button>
-                  </>
-                )}
-              </div>
+                  )}
 
-              <p className="mt-5 text-[11px] text-[#64748B]">
-                Layanan suara otomatis dengan asisten AI. Hindari menyebut NIK atau data sensitif.
-              </p>
+                  <button
+                    type="button"
+                    onClick={handleEndVoiceCall}
+                    aria-label="Akhiri sesi suara"
+                    title="Akhiri sesi suara"
+                    className="flex h-14 w-14 items-center justify-center rounded-full bg-[#E11D48] hover:bg-[#BE123C] text-white shadow-lg shadow-rose-500/30 transition-all active:scale-95"
+                  >
+                    <X className="h-6 w-6" />
+                  </button>
+                </>
+              )}
             </div>
+            <p className="text-[11px] text-[#64748B]">
+              Suara interaktif RS PT Umbrella Corp · Hindari menyebut NIK atau data sensitif
+            </p>
           </div>
         </div>
       )}

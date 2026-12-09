@@ -27,6 +27,7 @@ import { RoomBookingModal } from './RoomBookingModal';
 import { MedicalRecordsModal } from './MedicalRecordsModal';
 import { LocationMapModal } from './LocationMapModal';
 import { useAuth } from '../contexts/AuthContext';
+import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { initUmbrellaMotionKit } from '../utils/motionKit';
 import '../styles/umbrella-8b.css';
 import duoDoctorsImg from '../assets/doctors-duo.png';
@@ -241,6 +242,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
     service: string;
     reason: string;
   } | null>(null);
+  const [visitSubmitting, setVisitSubmitting] = useState<boolean>(false);
+  const [visitError, setVisitError] = useState<string | null>(null);
 
   // Track broken external doctor portraits so an initials badge renders cleanly
   const [brokenAvatars, setBrokenAvatars] = useState<Record<string, boolean>>({});
@@ -322,21 +325,53 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [isMobileMenuOpen, authOpen, isRoomBookingOpen, medicalOpen, locationOpen]);
 
-  const handleVisitSubmit = (e: React.FormEvent) => {
+  const handleVisitSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setVisitError(null);
+    setVisitSubmitted(null);
     if (!visitForm.name.trim() || !visitForm.phone.trim()) return;
-    setVisitSubmitted({
-      name: visitForm.name.trim(),
-      service: visitForm.service,
-      reason: visitForm.reason.trim(),
-    });
-    setVisitForm({
-      name: '',
-      phone: '',
-      service: 'Konsultasi Poliklinik Spesialis',
-      unit: '',
-      reason: '',
-    });
+
+    if (!isSupabaseConfigured) {
+      setVisitError('Database Supabase belum dikonfigurasi. Hubungi langsung Call Center (021) 8065-0000.');
+      return;
+    }
+
+    setVisitSubmitting(true);
+    try {
+      const payload = {
+        user_id: user?.id ?? null,
+        patient_name: visitForm.name.trim(),
+        phone: visitForm.phone.trim(),
+        service: visitForm.service,
+        unit: visitForm.unit.trim() || null,
+        reason: visitForm.reason.trim() || null,
+        status: 'pending',
+      };
+      const { error: dbError } = await supabase.from('visit_requests').insert(payload);
+      if (dbError) throw dbError;
+
+      setVisitSubmitted({
+        name: payload.patient_name,
+        service: payload.service,
+        reason: payload.reason || '',
+      });
+      setVisitForm({
+        name: '',
+        phone: '',
+        service: 'Konsultasi Poliklinik Spesialis',
+        unit: '',
+        reason: '',
+      });
+    } catch (err: any) {
+      const msg = err?.message || 'Gagal menyimpan permintaan kunjungan.';
+      if (msg.includes('Could not find the table')) {
+        setVisitError('Tabel visit_requests belum dibuat di Supabase. Jalankan supabase/schema.sql di SQL Editor Supabase terlebih dahulu.');
+      } else {
+        setVisitError(msg);
+      }
+    } finally {
+      setVisitSubmitting(false);
+    }
   };
 
   const formatRupiah = (amount: number) =>
@@ -2243,8 +2278,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
                 </p>
 
                 <div className="ct-wide flex flex-wrap items-center gap-3">
-                  <button className="u-btn-3" type="submit">
-                    <span className="u-btn__label">Kirim Permintaan Kunjungan</span>
+                  <button className="u-btn-3 disabled:opacity-60" type="submit" disabled={visitSubmitting}>
+                    <span className="u-btn__label">
+                      {visitSubmitting ? 'Menyimpan...' : 'Kirim Permintaan Kunjungan'}
+                    </span>
                   </button>
                   <button
                     type="button"
@@ -2254,6 +2291,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
                     <span className="u-btn__label">Chat Asisten AI Sekarang</span>
                   </button>
                 </div>
+
+                {visitError && (
+                  <div className="ct-status border-rose-300 bg-rose-50 text-[#9F1239] text-xs font-semibold" role="alert">
+                    {visitError}
+                  </div>
+                )}
 
                 {visitSubmitted && (
                   <div className="ct-status space-y-2" role="status">

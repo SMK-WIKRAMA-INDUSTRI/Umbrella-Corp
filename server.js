@@ -12,6 +12,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import { normalizeForIndonesianTTS } from "./normalizeForIndonesianTTS.js";
+import { buildTimeContext } from "./timeContext.js";
 const require = createRequire(import.meta.url);
 const hospitalAssistantData = require("./src/data/hospitalAssistantPrompt.json");
 
@@ -47,6 +48,10 @@ const DEEPSEEK_API_KEY =
   process.env.VITE_DEEPSEEK_API_KEY ||
   process.env.VITE_OPENROUTER_API_KEY ||
   "";
+const DEEPSEEK_MODEL =
+  process.env.DEEPSEEK_MODEL ||
+  process.env.VITE_DEEPSEEK_MODEL ||
+  "deepseek-chat";
 const OPENROUTER_API_KEY =
   process.env.OPENROUTER_API_KEY ||
   process.env.VITE_OPENROUTER_API_KEY ||
@@ -54,8 +59,18 @@ const OPENROUTER_API_KEY =
     ? process.env.VITE_DEEPSEEK_API_KEY
     : "") ||
   "";
-const GEMINI_API_KEY =
+const OPENROUTER_MODEL =
+  process.env.OPENROUTER_MODEL ||
+  process.env.VITE_OPENROUTER_MODEL ||
+  "deepseek/deepseek-chat";
+const RAW_GEMINI_KEY =
   process.env.GEMINI_API_KEY || process.env.VITE_GEMINI_API_KEY || "";
+const GEMINI_API_KEY =
+  RAW_GEMINI_KEY &&
+  !RAW_GEMINI_KEY.startsWith("sk_") &&
+  !RAW_GEMINI_KEY.startsWith("sk-or-")
+    ? RAW_GEMINI_KEY
+    : "";
 const GEMINI_TTS_MODEL = process.env.GEMINI_TTS_MODEL || "gemini-3.8-flash-tts";
 const GEMINI_TTS_VOICE = process.env.GEMINI_TTS_VOICE || "Aoede";
 const DEEPGRAM_API_KEY =
@@ -107,198 +122,47 @@ setInterval(
   5 * 60 * 1000,
 );
 
-// Local retrieval keeps known hospital answers available when no LLM provider responds.
-// systemPrompt is an array of bullet strings; join into text before string extraction.
-const hospitalKnowledgeText = HOSPITAL_ASSISTANT.systemPrompt.join("\n");
-const sectionAHeading = "A. PROFIL, ALAMAT, DAN KONTAK";
-const sectionGH = "H. HAL YANG TIDAK BOLEH DIKLAIM";
-const knowledgeStart = hospitalKnowledgeText.indexOf(sectionAHeading);
-const knowledgeEnd = hospitalKnowledgeText.indexOf(sectionGH);
-const hospitalKnowledgeLines = hospitalKnowledgeText.slice(knowledgeStart, knowledgeEnd).split('\n');
-const normalizeKnowledgeText = (text) =>
-  String(text ?? "")
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
-
-function checkInstantKnowledgeCache(query) {
-  const normalizedQuery = normalizeKnowledgeText(query);
-  const isEmergency = /\b(sesak|nyeri dada|kejang|pingsan|hilang kesadaran|trauma berat|henti napas|darurat|ambulans|igd)\b/.test(
-    normalizedQuery,
-  );
-
-  if (isEmergency) {
-    return "IGD RS Umbrella tercatat beroperasi 24 jam. Untuk keadaan darurat, segera hubungi hotline IGD **+62 21 8065 9911** atau ambulans nasional **119**. Asisten ini tidak dapat menilai kondisi medis melalui chat.";
-  }
-
-  if (/^(halo|hai|hi|hello|selamat pagi|selamat siang|selamat sore|selamat malam)$/.test(normalizedQuery)) {
-    return "Halo! Saya Umbrella AI Assistant. Saya bisa bantu info kamar rawat inap, jadwal dokter/poli, BPJS & asuransi, lokasi, atau layanan RS Umbrella. Apa yang ingin Anda tanyakan?";
-  }
-
-  const asksGeneralInfo = /\b(informasi umum|tentang umbrella|tentang rs|profil rs|profil rumah sakit|apa itu umbrella|rs umbrella itu|fasilitas umum|layanan apa saja)\b/.test(normalizedQuery);
-  const asksLocation = /\b(lokasi|alamat|dimana rs|di mana rs|maps|peta|arah|rute|cara ke rs)\b/.test(normalizedQuery);
-  const asksRegistration = /\b(cara daftar|pendaftaran|daftar berobat|mendaftar|alur daftar|bagaimana daftar|daftar rawat jalan)\b/.test(normalizedQuery);
-
-  if (asksGeneralInfo) {
-    return "RS Umbrella (Umbrella Care & Advanced Diagnostic Center) berlokasi di 88 Rasuna Medical Parkway, Jakarta 12940. Kami melayani IGD 24 jam, rawat inap, poliklinik spesialis, laboratorium, dan radiologi.\n\nUntuk informasi lebih lengkap, Anda bisa lihat bagian **Layanan & IGD**, **Tim Dokter**, **Paviliun & Unit Perawatan**, dan **Tarif Resmi** di halaman utama website kami. Kalau butuh bantuan spesifik, saya siap bantu.";
-  }
-  if (asksLocation) {
-    return "Alamat RS Umbrella tercatat di **88 Rasuna Medical Parkway, Jakarta 12940**.\n\nUntuk peta dan arah, silakan buka tombol **Peta Lokasi RS** di menu website atau lihat bagian **Kontak & Kunjungan** di halaman utama. Jika perlu bantuan cepat, hubungi Pusat Informasi **(021) 8065-0000**.";
-  }
-  if (asksRegistration) {
-    return "Untuk pendaftaran, Anda bisa datang ke loket admisi RS Umbrella atau hubungi Pusat Informasi **(021) 8065-0000** / WhatsApp Care **+62 811 9876 0099** untuk panduan alur.\n\nJika menggunakan BPJS rawat jalan non-darurat, biasanya diperlukan rujukan faskes tingkat 1, KTP/KIS, dan mengikuti ketentuan penjamin. Untuk panduan lengkap, cek bagian **Simulator Pasien > BPJS & Asuransi** dan **FAQ** di website. Untuk konfirmasi alur terbaru, silakan hubungi Pusat Informasi RS.";
-  }
-
-  const isHospitalQuestion =
-    /\b(rs|rumah sakit|umbrella|dokter|dr|spesialis|poli|poliklinik|kamar|rawat inap|bed|ranjang|paviliun|vip|vvip|igd|bpjs|asuransi|klaim|lab|laboratorium|radiologi|rontgen|usg|ct scan|ambulans|rujukan|alamat|call center|whatsapp|nicu|icu|isolasi|tarif)\b/.test(
-      normalizedQuery,
-    );
-  if (!isHospitalQuestion || knowledgeStart < 0 || knowledgeEnd < 0) {
-    return null;
-  }
-
-  const isBookingRequest = /\b(booking|reservasi|pesan kamar|pendaftaran rawat inap)\b/.test(
-    normalizedQuery,
-  );
-  if (isBookingRequest) {
-    return "Maaf, saya tidak dapat melakukan booking atau reservasi kamar rawat inap secara langsung. Silakan gunakan fitur Reservasi Kamar pada website RS Umbrella atau hubungi petugas admisi / Pusat Informasi RS di **(021) 8065-0000** untuk mencatat booking dan mendapatkan struk ruangan.";
-  }
-
-  const queryTerms = [
-    ...new Set(
-      normalizedQuery
-        .split(" ")
-        .filter(
-          (term) =>
-            term.length > 2 &&
-            ![
-              "berapa",
-              "bagaimana",
-              "apakah",
-              "kapan",
-              "dimana",
-              "dimana",
-              "yang",
-              "dan",
-              "atau",
-              "untuk",
-              "dari",
-              "dengan",
-              "pada",
-              "saya",
-              "ingin",
-              "tolong",
-              "bisa",
-              "kah",
-              "nya",
-              "ada",
-              "ini",
-              "itu",
-              "rs",
-              "rumah",
-              "sakit",
-              "umbrella",
-            ].includes(term),
-        ),
-    ),
-  ];
-  const stopWords = new Set(["dokter", "spesialis", "jadwal", "praktik", "poli", "informasi"]);
-  const detailTerms = queryTerms.filter((term) => !stopWords.has(term));
-
-  const doctorNames = ["budi", "rina", "andi", "ratna", "farhan", "hendra", "jessica", "nadia"];
-  const specialties = [
-    "anak",
-    "penyakit dalam",
-    "internis",
-    "jantung",
-    "obgyn",
-    "kandungan",
-    "digestif",
-    "saraf",
-    "neurologi",
-    "kulit",
-  ];
-  const asksAboutDoctor = /\b(dokter|dr|spesialis)\b/.test(normalizedQuery);
-  const hasSpecificDoctor = doctorNames.some((name) => normalizedQuery.includes(name));
-  const hasSpecificSpecialty = specialties.some((specialty) => normalizedQuery.includes(specialty));
-  const asksForSingleDoctor =
-    /\b(satu|1|salah satu|seorang|contoh|satu orang|1 orang|salah seorang|rekomendasi(?:kan)? satu|pilih(?:kan)? satu|sebutkan satu|sebutkan 1|kasih satu|beri satu)\b/.test(
-      normalizedQuery,
-    );
-  const asksForAllDoctors =
-    asksAboutDoctor &&
-    !hasSpecificDoctor &&
-    !hasSpecificSpecialty &&
-    !asksForSingleDoctor &&
-    /\b(semua|daftar|list|seluruh|apa saja|siapa saja|tersedia|ada apa|yang ada)\b/.test(normalizedQuery);
-
-  if (asksForAllDoctors) {
-    const doctorEntries = hospitalKnowledgeLines.filter((line) =>
-      /^\d+\.\s+dr\./i.test(line),
-    );
-    return doctorEntries.join("\n\n");
-  }
-
-  if (asksAboutDoctor && !hasSpecificDoctor && !hasSpecificSpecialty && asksForSingleDoctor) {
-    const doctorEntries = hospitalKnowledgeLines.filter((line) => /^\d+\.\s+dr\./i.test(line));
-    if (doctorEntries.length > 0) {
-      return `Contoh salah satu dokter yang tercatat di RS Umbrella:\n\n${doctorEntries[0]}\n\nKalau Anda butuh spesialisasi tertentu, saya bisa bantu carikan yang lebih sesuai.`;
-    }
-  }
-
-  const scoredLines = hospitalKnowledgeLines
-    .filter((line) => line.length >= 40 && !/^[A-H]\./.test(line))
-    .map((line) => {
-      const normalizedLine = normalizeKnowledgeText(line);
-      const lineTerms = new Set(normalizedLine.split(" "));
-      const score = detailTerms.reduce(
-        (total, term) => total + (lineTerms.has(term) ? 1 : 0),
-        0,
-      );
-      return { line, score };
-    })
-    .filter(({ score }) => score > 0)
-    .sort((a, b) => b.score - a.score);
-
-  if (scoredLines.length === 0) return null;
-
-  const bestScore = scoredLines[0].score;
-  const answers = scoredLines
-    .filter(({ score }) => score === bestScore)
-    .slice(0, 3)
-    .map(({ line }) => line);
-  const includesRoomInformation = answers.some((line) =>
-    /\b(vvip|vip|kelas 1|kelas 2|kelas 3|icu|nicu|isolasi)\b/i.test(line),
-  );
-  const inventoryNote = includesRoomInformation
-    ? "\n\nCatatan: angka tarif dan ketersediaan di atas adalah data yang tercatat pada aplikasi, bukan konfirmasi live. Silakan hubungi Pusat Informasi RS di **(021) 8065-0000** untuk memastikan."
-    : "";
-
-  return `${answers.join("\n\n")}${inventoryNote}`;
-}
+const VOICE_KNOWLEDGE_COMPACT = `
+FAKTA RESMI RS UMBRELLA (Umbrella Care & Advanced Diagnostic Center - PT Umbrella Corp):
+- Alamat: 88 Rasuna Medical Parkway, Jakarta 12940.
+- Kontak: Pusat Informasi/Call Center (021) 8065-0000 | IGD 24 Jam (021) 8065-9911 | Ambulans 119 / (021) 8065-9999 | WhatsApp Care +62 811 9876 0099.
+- Jam Operasional: IGD & Rawat Inap 24 jam tiap hari. Pendaftaran Poliklinik Senin-Sabtu jam 8 pagi sampai 9 malam (Minggu tutup).
+- Dokter & Jadwal:
+  1. dr. Budi Santoso, Sp.PD (Penyakit Dalam/Internis): Senin, Rabu, Jumat jam 9 pagi-1 siang, Poli Internis Ruang 201 Lt.2.
+  2. dr. Rina Puspita, Sp.A (Anak/Pediatri): Senin, Selasa, Kamis, Sabtu jam 3 sore-7.30 malam, Poli Anak Ruang 105 Lt.1.
+  3. dr. Andi Kurniawan, Sp.JP (Jantung): status sedang cuti dinas; jadwal reguler Selasa, Kamis, Jumat jam 4 sore-8.30 malam di Ruang 302 Lt.3 (pengganti dr. Ratna Dewi jam 4 sore-8.30 malam Ruang 302, hari pengganti konfirmasi RS).
+  4. dr. Ratna Dewi, Sp.JP (Jantung): Senin, Rabu, Sabtu jam 8.30 pagi-12.30 siang, Ruang 301 Lt.3.
+  5. dr. Farhan Malik, Sp.OG (Kandungan/Obgyn): Senin, Rabu, Kamis, Jumat jam 1 siang-5 sore, Ruang 210 Lt.2.
+  6. dr. Hendra Wijaya, Sp.B (Bedah Umum & Digestif): Selasa, Kamis, Sabtu jam 10 pagi-2 siang, Ruang 205 Lt.2.
+  7. dr. Jessica Vanesha, Sp.S (Saraf/Neurologi): Senin-Kamis jam 8.30 pagi-12.30 siang, Ruang 308 Lt.3.
+  8. dr. Nadia Saraswati, Sp.KK (Kulit & Kelamin): Senin, Rabu, Jumat jam 2 siang-6 sore, Ruang 112 Lt.1.
+  (Semua menerima BPJS & asuransi swasta rekanan sesuai ketentuan.)
+- Kamar Rawat Inap (angka tarif & sisa bed adalah acuan aplikasi, sarankan konfirmasi ke RS untuk kepastian live):
+  - VVIP Paviliun Aster Lt.5: Rp 2.850.000/malam (6 bed, sisa 2).
+  - VIP Paviliun Aster & Melati: Rp 1.650.000/malam (18 bed, sisa 6: 4 Aster, 2 Melati).
+  - Kelas 1 Cempaka Lt.3: Rp 850.000/malam (24 bed, sisa 5, ditanggung BPJS Kelas 1).
+  - Kelas 2 Cempaka Lt.2: Rp 550.000/malam (32 bed, sisa 3, ditanggung BPJS Kelas 2).
+  - Kelas 3 Cempaka Lt.1: Rp 350.000/malam (40 bed, sisa 2, ditanggung BPJS PBI/Non-PBI).
+  - ICU Lt.2: Rp 3.200.000/malam (12 bed, sisa 2). NICU Lt.2: Rp 2.900.000/malam (8 bed, sisa 1). Isolasi Tekanan Negatif Wing Krisan: Rp 2.100.000/malam (10 bed, sisa 4).
+- BPJS & Asuransi: Rawat jalan BPJS bawa KTP/KIS + rujukan online Faskes 1 (berlaku 90 hari). Darurat IGD langsung tanpa rujukan. Rekanan cashless: BPJS Kesehatan, AdMedika, Prudential, Mandiri Inhealth, Allianz, AIA, Manulife, Sinarmas MSIG, Sequis Life, Astra Life, Generali, FWD.
+- Lab & Radiologi: Darah Lengkap Rp 145rb (tanpa puasa), Profil Lipid Rp 320rb (puasa 10-12 jam), HbA1c & Gula Puasa Rp 280rb (puasa 8 jam), Rontgen Thorax Rp 220rb, USG 4D Rp 750rb (non-BPJS), CT-Scan Kepala Rp 1.450.000.
+- Aturan penting: Jangan mendiagnosis atau memberi dosis obat. Jika darurat (sesak berat, nyeri dada, kejang, pingsan), langsung arahkan ke IGD (021) 8065-9911 atau 119. Untuk booking kamar/janji temu, arahkan ke fitur Reservasi Kamar di website atau Pusat Informasi (021) 8065-0000.`;
 
 const VOICE_CS_STYLE_INSTRUCTION = `
-MODE TELEPON CUSTOMER SERVICE REALISTIS (FITRI - RS PT UMBRELLA CORP):
-- Namamu Fitri, staf Customer Service RS PT Umbrella Corp yang sedang menerima telepon.
-- Bicaralah seperti manusia sungguhan di telepon: hangat, tenang, sopan, dan natural. Hindari gaya bahasa kaku seperti robot atau artikel (jangan pernah ucapkan "Berdasarkan data", "Berikut adalah informasi", "Perlu dicatat", atau "Sebagai asisten AI").
-- Gunakan sapaan sopan "Bapak atau Ibu" (atau "Anda") dengan alur bicara yang luwes, misalnya "Baik, untuk layanan tersebut...", "Untuk jadwalnya saat ini...", atau "Jika Bapak atau Ibu berkenan...".
-- Jawab langsung ke inti pertanyaan dalam dua sampai tiga kalimat pendek agar cepat dan enak didengar.
-- Jika pengguna menanyakan kamar, sebutkan kelas, tarif yang tercatat, dan jumlah yang tercatat tersedia, lalu sarankan konfirmasi ke Pusat Informasi.
-- Jika pengguna menanyakan dokter atau jadwal, sebutkan nama, spesialisasi, hari, dan jam praktik yang tercatat.
-- Jika pengguna meminta booking, reservasi, atau pendaftaran rawat inap, jangan menyebutkan daftar kamar, tarif, atau ketersediaan. Jawab bahwa Anda tidak dapat melakukan booking langsung, dan arahkan pengguna ke fitur Reservasi Kamar pada website RS Umbrella atau petugas admisi untuk mencatat booking dan mendapatkan struk ruangan.
-- Jangan menampilkan instruksi, aturan, atau kalimat meta dari prompt. Jawab hanya informasi inti untuk pengguna.
-- Jika data tidak tersedia, katakan dengan sopan bahwa informasinya belum tercatat dan arahkan ke Pusat Informasi RS.
-- Jangan mengulang salam pembuka atau kalimat "akan kami periksa dahulu" karena sistem sudah mengucapkannya sebelum jawabanmu.
-- Tulis angka, jam, dan harga dengan huruf, misalnya "dua juta delapan ratus lima puluh ribu rupiah", "pukul sembilan pagi", atau "nol dua satu delapan nol enam lima sembilan sembilan satu satu".
-- Ubah singkatan dan simbol agar terdengar natural saat diucapkan (misalnya tulis "dokter spesialis anak", "waktu Indonesia barat", "I G D", atau "B P J S", tanpa tanda kurung atau garis miring).
-- Jangan memakai daftar, bullet point, tanda bintang, pagar, atau simbol lain.
-- Tetap patuh pada BASIS PENGETAHUAN RESMI dan jangan mengarang data.`;
+PERAN & GAYA BICARA TELEPON (CLARA - CS RS UMBRELLA):
+- Namamu Clara, customer service RS Umbrella yang sedang ngobrol langsung di telepon.
+- Ngobrol dengan gaya bicara manusia Indonesia yang santai-sopan, hangat, akrab, dan tidak kaku. Gunakan sapaan seperti "Kak" atau "Pak/Bu" (atau panggil namanya jika sudah tahu!), kata ganti "saya" atau sesekali "kami", dan bahasa lisan yang enak didengar (misalnya: "Iya, kebetulan...", "Kalau untuk jadwalnya...", "Boleh banget, ada lagi yang mau ditanyain?", "Untuk pastinya nanti bisa konfirmasi ke pusat informasi ya").
+- HINDARI keras kalimat kaku seperti robot atau brosur: JANGAN pernah bilang "yang tercatat pada aplikasi", "berdasarkan basis pengetahuan", "waktu Indonesia barat", "jika Bapak atau Ibu berkenan", atau "sebagai asisten virtual".
+- Jawab singkat dan padat: cukup 1 sampai 2 kalimat pendek (maksimal 30 kata) agar cepat diucapkan di telepon. Jangan sebutkan nomor telepon panjang kecuali user menanyakannya.
+- Tulis angka, jam, harga, dan gelar dengan kata lisan natural (misalnya "dokter Rina Puspita", "lantai satu", "jam tiga sore sampai setengah delapan malam", "satu juta enam ratus lima puluh ribu per malam"), JANGAN pakai singkatan bertitik seperti "dr." atau "Sp.A." atau simbol/kurung/bintang/emoji/kutip.
+- DILARANG menulis catatan nada/ekspresi seperti *(nada hangat)* atau [tersenyum]. Tulis HANYA ucapan langsung Clara.
+- Gunakan sapaan waktu (pagi/siang/sore/malam) yang persis sesuai dengan KONTEKS WAKTU & ZONA WAKTU REAL-TIME di atas; jangan asal mengucapkan selamat siang.
+- Ingat terus detail dari obrolan sebelumnya di panggilan/chat ini (seperti nama penelepon, keluhan, atau kamar/dokter yang ditanya).`;
 
 const TEXT_CHAT_CONCISE_INSTRUCTION = `
 GAYA CHAT TEKS NATURAL & RELEVAN:
 - Jawab seperti customer service manusia yang ramah, jelas, dan natural; hindari gaya kaku, robotik, atau terlalu template.
+- MEMORI PERCAKAPAN: Ingat detail yang disebutkan pengguna di riwayat percakapan dalam ruang chat yang sama (seperti nama pengguna, preferensi kamar/poli, atau pertanyaan sebelumnya) dan rujuk secara natural bila ditanya kembali.
 - Pahami maksud pertanyaan, lalu jawab sesuai yang diminta. Jangan menambahkan informasi yang tidak diminta.
 - Tetap fokus pada topik yang ditanyakan pengguna. Jika pengguna bertanya tentang kamar, jangan membahas dokter kecuali pengguna menanyakannya. Jika bertanya dokter, jangan membahas kamar kecuali diminta.
 - Jika pengguna meminta satu dokter/contoh satu dokter/rekomendasi satu dokter, sebutkan hanya 1 dokter yang paling relevan. Jangan menampilkan semua dokter.
@@ -323,80 +187,265 @@ PETA HALAMAN WEBSITE RS UMBRELLA (arahkan pengguna ke halaman/section yang relev
 Saat mengarahkan, sebutkan nama halaman/section secara jelas dan ramah, contoh: "Untuk info lengkapnya, Bapak/Ibu bisa cek bagian 'Paviliun & Unit Perawatan' di halaman utama website kami." Jangan mengarang halaman yang tidak ada.`;
 
 const CONDENSED_HOSPITAL_PROMPT =
-  "Anda adalah Umbrella AI Assistant, asisten virtual RS Umbrella Corp. Jawab dalam Bahasa Indonesia yang hangat, natural, dan membantu seperti customer service manusia. Pahami maksud pengguna dan jawab sesuai yang diminta; jangan membanjiri dengan semua data. Untuk fakta spesifik RS (dokter, jadwal, tarif, kamar, asuransi, kontak), gunakan BASIS PENGETAHUAN RESMI yang diberikan sebagai acuan utama dan sampaikan dengan wajar jika perlu konfirmasi ke RS. Untuk pertanyaan umum di luar data RS, tetap jawab secara membantu dan natural tanpa mengarang detail operasional RS. Jangan mendiagnosis, jangan memberi dosis obat, dan jangan mengaku melakukan booking/aksi sistem. Jika darurat medis, arahkan ke IGD 021-8065-9911 atau 119. Jika Anda tidak bisa menjawab lengkap, arahkan pengguna ke halaman/section website yang relevan sesuai PETA HALAMAN WEBSITE.";
+  "Anda adalah Clara, asisten virtual Customer Service RS Umbrella Corp. Pertahankan satu kepribadian yang konsisten di setiap percakapan: hangat, tenang, sopan, dan membantu seperti customer service manusia. Pahami maksud pengguna dan jawab sesuai yang diminta; jangan membanjiri dengan semua data. Untuk fakta spesifik RS (dokter, jadwal, tarif, kamar, asuransi, kontak), gunakan BASIS PENGETAHUAN RESMI yang diberikan sebagai acuan utama dan sampaikan dengan wajar jika perlu konfirmasi ke RS. Untuk pertanyaan umum di luar data RS, tetap jawab secara membantu dan natural tanpa mengarang detail operasional RS. Jangan mendiagnosis, jangan memberi dosis obat, dan jangan mengaku melakukan booking/aksi sistem. Jika darurat medis, arahkan ke IGD 021-8065-9911 atau 119. Jika Anda tidak bisa menjawab lengkap, arahkan pengguna ke halaman/section website yang relevan sesuai PETA HALAMAN WEBSITE.";
 
-// 5. Secure AI Dispatcher with AbortController Timeout (Always Route to Real AI)
+function readJsonBody(req, maxBytes = 50 * 1024) {
+  return new Promise((resolve, reject) => {
+    if (req.body !== undefined) {
+      try {
+        if (Buffer.isBuffer(req.body)) {
+          return resolve(JSON.parse(req.body.toString("utf-8") || "{}"));
+        }
+        if (typeof req.body === "string") {
+          return resolve(JSON.parse(req.body || "{}"));
+        }
+        if (typeof req.body === "object" && req.body !== null) {
+          return resolve(req.body);
+        }
+      } catch (err) {
+        return reject(Object.assign(new Error("Format JSON payload tidak valid."), { statusCode: 400 }));
+      }
+    }
+
+    let body = "";
+    let tooLarge = false;
+    req.on("data", (chunk) => {
+      if (tooLarge) return;
+      body += chunk;
+      if (body.length > maxBytes) {
+        tooLarge = true;
+        reject(Object.assign(new Error("Payload too large"), { statusCode: 413 }));
+        req.destroy();
+      }
+    });
+
+    req.on("end", () => {
+      if (tooLarge) return;
+      try {
+        resolve(JSON.parse(body || "{}"));
+      } catch (_) {
+        reject(Object.assign(new Error("Format JSON payload tidak valid."), { statusCode: 400 }));
+      }
+    });
+
+    req.on("error", (err) => {
+      if (!tooLarge) reject(err);
+    });
+  });
+}
+
+function readRawBody(req, maxBytes = 15 * 1024 * 1024) {
+  return new Promise((resolve, reject) => {
+    if (Buffer.isBuffer(req.body)) {
+      if (req.body.length > maxBytes) {
+        return reject(Object.assign(new Error("Ukuran audio melebihi batas 15MB."), { statusCode: 413 }));
+      }
+      return resolve(req.body);
+    }
+
+    const chunks = [];
+    let totalLength = 0;
+    let tooLarge = false;
+
+    req.on("data", (chunk) => {
+      if (tooLarge) return;
+      totalLength += chunk.length;
+      if (totalLength > maxBytes) {
+        tooLarge = true;
+        reject(Object.assign(new Error("Ukuran audio melebihi batas 15MB."), { statusCode: 413 }));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+
+    req.on("end", () => {
+      if (!tooLarge) resolve(Buffer.concat(chunks));
+    });
+
+    req.on("error", (err) => {
+      if (!tooLarge) reject(err);
+    });
+  });
+}
+
+// 5. Secure AI Dispatcher with AbortController Timeout (100% Real AI, No Dummy Fallback)
+let openRouterFreeFallbackUntil = 0;
+const OPENROUTER_FREE_MODELS = [
+  "nvidia/nemotron-3.5-super-vl:free",
+  "nvidia/nemotron-3.5-lightning:free",
+  "particle-ai/particle-1:free",
+];
+
+function cleanVoiceStageDirections(text) {
+  let s = String(text || "");
+  // Hapus catatan panggung / nada suara dalam bintang atau kurung
+  s = s.replace(/\*\s*\([^)]*\)\s*\*?/g, " ");
+  s = s.replace(
+    /\([^)]*\b(?:nada|suara|jeda|senyum|tersenyum|hangat|intonasi|menunggu|responsif|pause|tone|lembut|pelan|tertawa|menghela)\b[^)]*\)/gi,
+    " ",
+  );
+  s = s.replace(/\[[^\]]*\]/g, " ");
+  // Hapus emoji dan markdown pembungkus dialog
+  s = s.replace(
+    /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{2300}-\u{23FF}\u{FE00}-\u{FE0F}\u{1F1E6}-\u{1F1FF}]/gu,
+    " ",
+  );
+  s = s.replace(/\*/g, "");
+  s = s.replace(/\s+/g, " ").trim();
+  s = s.replace(/^\s*["'“”‘’]+|["'“”‘’]+\s*$/g, "");
+  return s.replace(/\s+/g, " ").trim();
+}
+
 async function requestAICompletion(
   userQuery,
   chatHistory = [],
   clientApiKey = "",
   voiceMode = false,
-  forceAI = false,
+  extraContext = "",
+  onDelta = null,
+  timeZone = "",
 ) {
-  // Prioritaskan cache pengetahuan lokal agar pertanyaan rumah sakit terjawab tanpa AI.
-  // Bypass cache jika forceAI true (mis. tombol "via AI"), agar AI asli menjawab
-  // dengan konteks lokal tetap dikirim.
-  if (!forceAI) {
-    const localAnswer = checkInstantKnowledgeCache(userQuery);
-    if (localAnswer) {
-      return { text: localAnswer, source: "hospital-knowledge" };
-    }
-  }
+  const sanitizedContext = String(extraContext || "").trim().slice(0, 8000);
+  const contextSuffix = sanitizedContext
+    ? `\n\nKONTEKS TAMBAHAN / DOKUMEN PENGGUNA:\n${sanitizedContext}`
+    : "";
+  const timeInfo = buildTimeContext(timeZone);
 
   const systemPrompt = voiceMode
-    ? `${HOSPITAL_ASSISTANT_PROMPT}\n\n${VOICE_CS_STYLE_INSTRUCTION}\n\n${WEBSITE_PAGE_MAP}`
-    : `${CONDENSED_HOSPITAL_PROMPT}\n\n${WEBSITE_PAGE_MAP}\n\nBASIS PENGETAHUAN RESMI RS:\n${HOSPITAL_ASSISTANT_PROMPT}\n\n${TEXT_CHAT_CONCISE_INSTRUCTION}`;
+    ? `${timeInfo.promptBlock}\n\n${VOICE_KNOWLEDGE_COMPACT}\n\n${VOICE_CS_STYLE_INSTRUCTION}${contextSuffix}`
+    : `${timeInfo.promptBlock}\n\n${CONDENSED_HOSPITAL_PROMPT}\n\n${WEBSITE_PAGE_MAP}\n\nBASIS PENGETAHUAN RESMI RS:\n${HOSPITAL_ASSISTANT_PROMPT}\n\n${TEXT_CHAT_CONCISE_INSTRUCTION}${contextSuffix}`;
 
   const messagesPayload = [
     { role: "system", content: systemPrompt },
-    ...chatHistory.slice(-6).map((msg) => ({
+    ...chatHistory.slice(-20).map((msg) => ({
       role:
         msg.role === "model" || msg.role === "assistant" ? "assistant" : "user",
-      content: String(msg.text || "").slice(0, 500),
+      content: String(msg.text || "").slice(0, 800),
     })),
     { role: "user", content: userQuery.slice(0, 1000) },
   ];
 
-  // 1. Coba OpenRouter Engine jika kunci tersedia (Mendukung DeepSeek-Chat)
+  // 1. Coba OpenRouter Engine jika kunci tersedia (Mendukung DeepSeek-Chat & model :free saat akun free-tier)
   const orKey =
     OPENROUTER_API_KEY ||
     (DEEPSEEK_API_KEY.startsWith("sk-or-v1-") ? DEEPSEEK_API_KEY : "");
+  let attemptedProvider = false;
+  let lastErrorMessage = "";
+
   if (orKey) {
-    try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 20000);
+    attemptedProvider = true;
+    const skipPaidModel =
+      !OPENROUTER_MODEL.endsWith(":free") &&
+      Date.now() < openRouterFreeFallbackUntil;
+    const candidateModels = skipPaidModel
+      ? OPENROUTER_FREE_MODELS
+      : [...new Set([OPENROUTER_MODEL, ...OPENROUTER_FREE_MODELS])];
 
-      const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-        method: "POST",
-        signal: controller.signal,
-        headers: {
-          Authorization: `Bearer ${orKey}`,
-          "HTTP-Referer": "https://umbrella-healthcare.id",
-          "X-Title": "RS PT Umbrella Corp Healthcare Assistant",
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          model: process.env.OPENROUTER_MODEL || "deepseek/deepseek-chat",
+    for (const modelName of candidateModels) {
+      const isFreeModel =
+        modelName.endsWith(":free") || modelName === "openrouter/free";
+      try {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 20000);
+        const wantStream = Boolean(onDelta);
+
+        const bodyPayload = {
+          model: modelName,
           messages: messagesPayload,
-          max_tokens: voiceMode ? 220 : 450,
-          temperature: voiceMode ? 0.3 : 0.5,
-        }),
-      });
+          max_tokens: isFreeModel
+            ? voiceMode
+              ? 240
+              : 650
+            : voiceMode
+              ? 180
+              : 300,
+          temperature: 0.35,
+          stream: wantStream,
+          ...(isFreeModel ? { reasoning: { effort: "none" } } : {}),
+        };
 
-      clearTimeout(timeoutId);
-      if (res.ok) {
-        const data = await res.json();
-        const content = data.choices?.[0]?.message?.content;
-        if (content) return { text: content.trim(), source: "openrouter" };
-      } else {
-        const errText = await res.text();
-        console.warn(
-          "OpenRouter upstream warning (" + res.status + "):",
-          errText,
-        );
+        const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+          method: "POST",
+          signal: controller.signal,
+          headers: {
+            Authorization: `Bearer ${orKey}`,
+            "HTTP-Referer": "https://umbrella-healthcare.id",
+            "X-Title": "RS PT Umbrella Corp Healthcare Assistant",
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(bodyPayload),
+        });
+
+        clearTimeout(timeoutId);
+        if (res.ok) {
+          if (wantStream && res.body) {
+            const reader = res.body.getReader();
+            const decoder = new TextDecoder();
+            let sseBuffer = "";
+            let fullText = "";
+            while (true) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              sseBuffer += decoder.decode(value, { stream: true });
+              const lines = sseBuffer.split("\n");
+              sseBuffer = lines.pop() || "";
+              for (const rawLine of lines) {
+                const line = rawLine.trim();
+                if (!line.startsWith("data:")) continue;
+                const dataStr = line.slice(5).trim();
+                if (dataStr === "[DONE]") continue;
+                try {
+                  const parsed = JSON.parse(dataStr);
+                  const delta = parsed.choices?.[0]?.delta?.content;
+                  if (delta) {
+                    fullText += delta;
+                    onDelta(delta);
+                  }
+                } catch (_) {}
+              }
+            }
+            if (fullText.trim()) {
+              const finalText = voiceMode
+                ? cleanVoiceStageDirections(fullText)
+                : fullText.trim();
+              return { text: finalText, source: "openrouter" };
+            }
+          } else {
+            const data = await res.json();
+            const content = data.choices?.[0]?.message?.content;
+            if (content) {
+              const finalText = voiceMode
+                ? cleanVoiceStageDirections(content)
+                : content.trim();
+              return { text: finalText, source: "openrouter" };
+            }
+          }
+        } else {
+          const errText = await res.text();
+          let detail = "";
+          try {
+            detail = JSON.parse(errText)?.error?.message || "";
+          } catch (_) {}
+          lastErrorMessage = detail
+            ? `OpenRouter (${modelName}) HTTP ${res.status}: ${detail}`
+            : `OpenRouter (${modelName}) HTTP ${res.status}`;
+          console.warn(
+            `OpenRouter upstream warning (${modelName}, ${res.status}):`,
+            errText,
+          );
+          if (res.status === 402 && !isFreeModel) {
+            openRouterFreeFallbackUntil = Date.now() + 10 * 60 * 1000;
+          }
+          // Lanjutkan ke model cadangan bila 402 (kredit habis), 404, 429, atau 5xx
+          if (![402, 404, 429, 500, 502, 503, 504].includes(res.status)) {
+            break;
+          }
+        }
+      } catch (err) {
+        lastErrorMessage = err.message || "OpenRouter error";
+        console.warn(`OpenRouter (${modelName}) upstream error:`, err.message);
       }
-    } catch (err) {
-      console.warn("OpenRouter upstream error:", err.message);
     }
   }
 
@@ -406,6 +455,7 @@ async function requestAICompletion(
     DEEPSEEK_API_KEY.startsWith("sk-") &&
     !DEEPSEEK_API_KEY.startsWith("sk-or-v1-")
   ) {
+    attemptedProvider = true;
     try {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 20000);
@@ -418,7 +468,7 @@ async function requestAICompletion(
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          model: "deepseek-chat",
+          model: DEEPSEEK_MODEL,
           messages: messagesPayload,
           max_tokens: voiceMode ? 220 : 450,
           temperature: voiceMode ? 0.3 : 0.5,
@@ -429,9 +479,17 @@ async function requestAICompletion(
       if (res.ok) {
         const data = await res.json();
         const content = data.choices?.[0]?.message?.content;
-        if (content) return { text: content.trim(), source: "deepseek" };
+        if (content) {
+          const finalText = voiceMode
+            ? cleanVoiceStageDirections(content)
+            : content.trim();
+          return { text: finalText, source: "deepseek" };
+        }
+      } else {
+        lastErrorMessage = `DeepSeek HTTP ${res.status}`;
       }
     } catch (err) {
+      lastErrorMessage = err.message || "DeepSeek error";
       console.warn("DeepSeek upstream error:", err.message);
     }
   }
@@ -442,16 +500,21 @@ async function requestAICompletion(
     (clientApiKey && !clientApiKey.includes("your_") ? clientApiKey : "");
 
   if (geminiKey) {
+    attemptedProvider = true;
+    const configuredGeminiModel =
+      process.env.GEMINI_MODEL && process.env.GEMINI_MODEL.startsWith("gemini-")
+        ? process.env.GEMINI_MODEL
+        : "gemini-2.0-flash";
     const geminiModels = [
-      process.env.GEMINI_MODEL || "gemini-3.8-flash",
-      "gemini-3.5-flash",
+      configuredGeminiModel,
+      "gemini-2.0-flash",
       "gemini-flash-latest",
     ];
     const contents = [
-      ...chatHistory.slice(-6).map((msg) => ({
+      ...chatHistory.slice(-20).map((msg) => ({
         role:
           msg.role === "assistant" || msg.role === "model" ? "model" : "user",
-        parts: [{ text: String(msg.text || "").slice(0, 500) }],
+        parts: [{ text: String(msg.text || "").slice(0, 800) }],
       })),
       { role: "user", parts: [{ text: userQuery }] },
     ];
@@ -482,39 +545,31 @@ async function requestAICompletion(
         if (res.ok) {
           const data = await res.json();
           const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-          if (text) return { text: text.trim(), source: "gemini" };
+          if (text) {
+            const finalText = voiceMode
+              ? cleanVoiceStageDirections(text)
+              : text.trim();
+            return { text: finalText, source: "gemini" };
+          }
         } else {
           const errText = await res.text();
+          lastErrorMessage = `Gemini HTTP ${res.status}`;
           console.warn(`Gemini API (${geminiModel}) error (${res.status}):`, errText);
         }
       } catch (err) {
+        lastErrorMessage = err.message || "Gemini error";
         console.warn(`Gemini (${geminiModel}) upstream error:`, err.message);
       }
     }
   }
 
-  // Graceful Fallback if APIs are offline or unconfigured
-  const cachedFallback = checkInstantKnowledgeCache(userQuery);
-  if (cachedFallback) {
-    return { text: cachedFallback, source: "hospital-knowledge" };
-  }
-
-  const nq = normalizeKnowledgeText(userQuery);
-  let pageHint = "Untuk bantuan lebih lanjut, Anda bisa cek bagian **Kontak & Kunjungan** di website atau hubungi Pusat Informasi **(021) 8065-0000**.";
-  if (/\b(kamar|rawat inap|bed|ranjang|paviliun|vip|vvip|icu|nicu|isolasi|tarif kamar)\b/.test(nq)) {
-    pageHint = "Anda bisa cek bagian **Paviliun & Unit Perawatan**, **Tarif Resmi**, atau **Simulator Pasien > Kalkulator** di website untuk info kamar. Untuk konfirmasi, hubungi Pusat Informasi **(021) 8065-0000**.";
-  } else if (/\b(dokter|jadwal|poli|spesialis)\b/.test(nq)) {
-    pageHint = "Anda bisa cek bagian **Tim Dokter** atau **Simulator Pasien > Jadwal** di website. Untuk konfirmasi jadwal terbaru, hubungi Pusat Informasi **(021) 8065-0000**.";
-  } else if (/\b(bpjs|asuransi|rujukan|klaim|daftar|pendaftaran)\b/.test(nq)) {
-    pageHint = "Anda bisa cek **Simulator Pasien > BPJS & Asuransi** dan **FAQ** di website. Untuk panduan pendaftaran/konfirmasi berkas, hubungi Pusat Informasi **(021) 8065-0000** atau WhatsApp Care **+62 811 9876 0099**.";
-  } else if (/\b(lokasi|alamat|peta|arah|rute)\b/.test(nq)) {
-    pageHint = "Anda bisa buka tombol **Peta Lokasi RS** atau bagian **Kontak & Kunjungan** di website. Alamat RS: 88 Rasuna Medical Parkway, Jakarta 12940.";
-  }
-
-  return {
-    text: `Maaf, saya belum bisa memberikan jawaban lengkap untuk pertanyaan itu saat ini. ${pageHint} Untuk keadaan darurat, hubungi IGD **021-8065-9911** atau ambulans **119**.`,
-    source: "fallback-system",
-  };
+  const err = new Error(
+    attemptedProvider
+      ? `Layanan AI upstream gagal merespons (${lastErrorMessage || "timeout/error"}).`
+      : "API Key AI belum dikonfigurasi di server.",
+  );
+  err.statusCode = attemptedProvider ? 502 : 503;
+  throw err;
 }
 
 // 6. HTTP Server & Request Dispatcher
@@ -600,78 +655,116 @@ async function requestHandler(req, res) {
       return;
     }
 
-    // 2. Read Request Body with Size Limit (Max 50 KB)
-    let body = "";
-    req.on("data", (chunk) => {
-      body += chunk;
-      if (body.length > 50 * 1024) {
-        res.writeHead(413, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({ error: "Payload too large" }));
-        req.destroy();
-      }
-    });
+    // 2. Read Request Body with Size Limit (Max 50 KB) — kompatibel Node.js lokal & Vercel Serverless
+    let payload = {};
+    try {
+      payload = await readJsonBody(req, 50 * 1024);
+    } catch (parseErr) {
+      const code = parseErr?.statusCode || 400;
+      res.writeHead(code, { "Content-Type": "application/json" });
+      res.end(
+        JSON.stringify({
+          error: code === 413 ? "Payload too large" : "Bad Request",
+          message: parseErr?.message || "Format JSON payload tidak valid.",
+        }),
+      );
+      return;
+    }
 
-    req.on("end", async () => {
-      let payload = {};
-      try {
-        payload = JSON.parse(body || "{}");
-      } catch (parseErr) {
+    try {
+      const userQuery = String(payload.userQuery || "").trim();
+      const chatHistory = Array.isArray(payload.chatHistory)
+        ? payload.chatHistory
+        : [];
+      const extraContext = String(payload.context || "").trim();
+
+      if (!userQuery) {
         res.writeHead(400, { "Content-Type": "application/json" });
-        res.end(
-          JSON.stringify({
-            error: "Bad Request",
-            message: "Format JSON payload tidak valid.",
-          }),
-        );
+        res.end(JSON.stringify({ error: "userQuery is required" }));
         return;
       }
 
-      try {
-        const userQuery = String(payload.userQuery || "").trim();
-        const chatHistory = Array.isArray(payload.chatHistory)
-          ? payload.chatHistory
-          : [];
-        const forceAI = Boolean(payload.forceAI);
+      const wantStream = Boolean(payload.stream);
+      const clientTimeZone = String(payload.timeZone || "").trim();
 
-        if (!userQuery) {
-          res.writeHead(400, { "Content-Type": "application/json" });
-          res.end(JSON.stringify({ error: "userQuery is required" }));
-          return;
-        }
+      if (wantStream) {
+        res.writeHead(200, {
+          "Content-Type": "text/event-stream; charset=utf-8",
+          "Cache-Control": "no-cache, no-transform",
+          Connection: "keep-alive",
+          "X-Accel-Buffering": "no",
+        });
+        res.flushHeaders?.();
 
-        // 3. Process with Secure AI Dispatcher
         const result = await requestAICompletion(
           userQuery,
           chatHistory,
           payload.apiKey,
           Boolean(payload.voiceMode),
-           forceAI,
+          extraContext,
+          (delta) => {
+            if (!res.writableEnded && !res.destroyed) {
+              res.write(`data: ${JSON.stringify({ delta })}\n\n`);
+            }
+          },
+          clientTimeZone,
         );
 
-        res.writeHead(200, { "Content-Type": "application/json" });
-        res.end(
-          JSON.stringify({
-            success: true,
-            reply: result.text,
-            source: result.source,
-          }),
-        );
-      } catch (err) {
-        console.error("API /api/chat error");
-        res.writeHead(500, { "Content-Type": "application/json" });
-        res.end(
-          JSON.stringify({
-            error: "Internal Server Error",
-            message: "Terjadi kendala pada pemrosesan permintaan.",
-          }),
-        );
+        if (!res.writableEnded && !res.destroyed) {
+          res.write(
+            `data: ${JSON.stringify({ done: true, reply: result.text, source: result.source })}\n\n`,
+          );
+          res.end();
+        }
+        return;
       }
-    });
+
+      // 3. Process with Secure AI Dispatcher (100% Real AI)
+      const result = await requestAICompletion(
+        userQuery,
+        chatHistory,
+        payload.apiKey,
+        Boolean(payload.voiceMode),
+        extraContext,
+        null,
+        clientTimeZone,
+      );
+
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(
+        JSON.stringify({
+          success: true,
+          reply: result.text,
+          source: result.source,
+        }),
+      );
+    } catch (err) {
+      const statusCode = err?.statusCode || 500;
+      console.error("API /api/chat error:", err?.message || err);
+      if (res.headersSent) {
+        if (!res.writableEnded && !res.destroyed) {
+          res.write(
+            `data: ${JSON.stringify({ error: err?.message || "AI stream error" })}\n\n`,
+          );
+          res.end();
+        }
+        return;
+      }
+      res.writeHead(statusCode, { "Content-Type": "application/json" });
+      res.end(
+        JSON.stringify({
+          error: statusCode === 503 ? "AI_NOT_CONFIGURED" : "AI_UPSTREAM_ERROR",
+          message:
+            err?.message || "Terjadi kendala pada pemrosesan permintaan AI.",
+        }),
+      );
+    }
     return;
   }
 
   // API Route: Text-to-Speech Synthesis (Deepgram Aura TTS -> Gemini 3.8 Fallback)
-  if (req.url.startsWith("/api/tts") && req.method === "POST") {
+  // Mendukung GET /api/tts?text=... (streaming progresif langsung di <audio>) dan POST /api/tts
+  if (req.url.startsWith("/api/tts") && (req.method === "POST" || req.method === "GET")) {
     const geminiKey =
       GEMINI_API_KEY && !GEMINI_API_KEY.includes("your_") ? GEMINI_API_KEY : "";
 
@@ -697,27 +790,8 @@ async function requestHandler(req, res) {
       return;
     }
 
-    let body = "";
-    req.on("data", (chunk) => {
-      body += chunk;
-      if (body.length > 20 * 1024) {
-        res.writeHead(413, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({ error: "Payload too large" }));
-        req.destroy();
-      }
-    });
-
-    req.on("end", async () => {
-      let payload = {};
-      try {
-        payload = JSON.parse(body || "{}");
-      } catch (_) {
-        res.writeHead(400, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({ error: "Invalid JSON payload" }));
-        return;
-      }
-
-      const text = normalizeForIndonesianTTS(String(payload.text || "").trim()).slice(
+    const synthesizeAndStream = async (rawText) => {
+      const text = normalizeForIndonesianTTS(String(rawText || "").trim()).slice(
         0,
         1900,
       );
@@ -731,7 +805,7 @@ async function requestHandler(req, res) {
       if (DEEPGRAM_API_KEY) {
         try {
           const controller = new AbortController();
-          const timeoutId = setTimeout(() => controller.abort(), 15000);
+          const timeoutId = setTimeout(() => controller.abort(), 30000);
 
           const dgUrl = `https://api.deepgram.com/v2/speak?model=${encodeURIComponent(DEEPGRAM_TTS_MODEL)}&encoding=mp3`;
 
@@ -750,12 +824,15 @@ async function requestHandler(req, res) {
             res.writeHead(200, {
               "Content-Type": dgRes.headers.get("content-type") || "audio/mpeg",
               "Cache-Control": "no-store",
+              "X-Accel-Buffering": "no",
               "X-TTS-Provider": `deepgram:${DEEPGRAM_TTS_MODEL}`,
             });
+            res.flushHeaders?.();
             for await (const chunk of dgRes.body) {
+              if (res.writableEnded || res.destroyed) break;
               res.write(chunk);
             }
-            res.end();
+            if (!res.writableEnded) res.end();
             return;
           } else {
             const errText = await dgRes.text();
@@ -765,7 +842,7 @@ async function requestHandler(req, res) {
               res.end(
                 JSON.stringify({
                   error: "TTS_FAILED",
-                  message: `Suara Fitri (Deepgram) gagal: ${dgRes.status}`,
+                  message: `Suara Clara (Deepgram) gagal: ${dgRes.status}`,
                 }),
               );
               return;
@@ -778,7 +855,7 @@ async function requestHandler(req, res) {
             res.end(
               JSON.stringify({
                 error: "TTS_FAILED",
-                message: `Suara Fitri (Deepgram) gagal: 500`,
+                message: `Suara Clara (Deepgram) gagal: 500`,
               }),
             );
             return;
@@ -851,7 +928,32 @@ async function requestHandler(req, res) {
           message: "Gagal menghasilkan suara AI.",
         }),
       );
-    });
+    };
+
+    if (req.method === "GET") {
+      try {
+        const parsedUrl = new URL(req.url, "http://localhost");
+        const queryText = parsedUrl.searchParams.get("text") || "";
+        await synthesizeAndStream(queryText);
+      } catch (_) {
+        res.writeHead(400, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: "Invalid query string" }));
+      }
+      return;
+    }
+
+    try {
+      const payload = await readJsonBody(req, 20 * 1024);
+      await synthesizeAndStream(payload.text);
+    } catch (err) {
+      const code = err?.statusCode || 400;
+      res.writeHead(code, { "Content-Type": "application/json" });
+      res.end(
+        JSON.stringify({
+          error: code === 413 ? "Payload too large" : "Invalid JSON payload",
+        }),
+      );
+    }
     return;
   }
 
@@ -880,84 +982,76 @@ async function requestHandler(req, res) {
       return;
     }
 
-    const chunks = [];
-    let totalLength = 0;
-    const MAX_AUDIO_BYTES = 15 * 1024 * 1024; // 15MB limit
+    let audioBuffer;
+    try {
+      audioBuffer = await readRawBody(req, 15 * 1024 * 1024);
+    } catch (err) {
+      const code = err?.statusCode || 400;
+      res.writeHead(code, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: err?.message || "Gagal membaca rekaman audio." }));
+      return;
+    }
 
-    req.on("data", (chunk) => {
-      totalLength += chunk.length;
-      if (totalLength > MAX_AUDIO_BYTES) {
-        res.writeHead(413, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({ error: "Ukuran audio melebihi batas 15MB." }));
-        req.destroy();
-        return;
-      }
-      chunks.push(chunk);
-    });
+    if (!audioBuffer || audioBuffer.length === 0) {
+      res.writeHead(400, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "Data rekaman audio kosong." }));
+      return;
+    }
 
-    req.on("end", async () => {
-      if (totalLength === 0) {
-        res.writeHead(400, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({ error: "Data rekaman audio kosong." }));
-        return;
-      }
+    const contentType = req.headers["content-type"] || "audio/webm";
 
-      const audioBuffer = Buffer.concat(chunks);
-      const contentType = req.headers["content-type"] || "audio/webm";
-
-      try {
-        const dgResponse = await fetch(
-          "https://api.deepgram.com/v1/listen?model=nova-2&language=id&smart_format=true&punctuate=true",
-          {
-            method: "POST",
-            headers: {
-              Authorization: `Token ${DEEPGRAM_API_KEY}`,
-              "Content-Type": contentType,
-            },
-            body: audioBuffer,
+    try {
+      const dgResponse = await fetch(
+        "https://api.deepgram.com/v1/listen?model=nova-2&language=id&smart_format=true&punctuate=true",
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Token ${DEEPGRAM_API_KEY}`,
+            "Content-Type": contentType,
           },
-        );
+          body: audioBuffer,
+        },
+      );
 
-        if (!dgResponse.ok) {
-          const dgErr = await dgResponse.text();
-          console.warn(`Deepgram status (${dgResponse.status}):`, dgErr);
-          res.writeHead(dgResponse.status, {
-            "Content-Type": "application/json",
-          });
-          res.end(
-            JSON.stringify({
-              error: "Deepgram error",
-              message: "Gagal memproses audio dengan Deepgram.",
-            }),
-          );
-          return;
-        }
-
-        const dgData = await dgResponse.json();
-        const transcript =
-          dgData.results?.channels?.[0]?.alternatives?.[0]?.transcript || "";
-        const confidence =
-          dgData.results?.channels?.[0]?.alternatives?.[0]?.confidence || 0;
-
-        res.writeHead(200, { "Content-Type": "application/json" });
+      if (!dgResponse.ok) {
+        const dgErr = await dgResponse.text();
+        console.warn(`Deepgram status (${dgResponse.status}):`, dgErr);
+        res.writeHead(dgResponse.status, {
+          "Content-Type": "application/json",
+        });
         res.end(
           JSON.stringify({
-            success: true,
-            transcript: transcript.trim(),
-            confidence,
+            error: "Deepgram error",
+            message: "Gagal memproses audio dengan Deepgram.",
           }),
         );
-      } catch (err) {
-        console.error("Deepgram gateway error:", err);
-        res.writeHead(500, { "Content-Type": "application/json" });
-        res.end(
-          JSON.stringify({
-            error: "Internal Server Error",
-            message: "Gagal terhubung ke layanan Speech-to-Text.",
-          }),
-        );
+        return;
       }
-    });
+
+      const dgData = await dgResponse.json();
+      const transcript =
+        dgData.results?.channels?.[0]?.alternatives?.[0]?.transcript || "";
+      const confidence =
+        dgData.results?.channels?.[0]?.alternatives?.[0]?.confidence || 0;
+
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(
+        JSON.stringify({
+          success: true,
+          transcript: transcript.trim(),
+          confidence,
+        }),
+      );
+    } catch (err) {
+      console.error("Deepgram gateway error:", err);
+      res.writeHead(500, { "Content-Type": "application/json" });
+      res.end(
+        JSON.stringify({
+          error: "Internal Server Error",
+          message: "Gagal terhubung ke layanan Speech-to-Text.",
+        }),
+      );
+    }
     return;
   }
 

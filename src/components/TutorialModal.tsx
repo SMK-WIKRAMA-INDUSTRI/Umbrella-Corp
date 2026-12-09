@@ -1,5 +1,5 @@
 import React from 'react';
-import { X, BookOpen, Key, FileText, Send, CheckCircle2 } from 'lucide-react';
+import { X, BookOpen } from 'lucide-react';
 
 interface TutorialModalProps {
   isOpen: boolean;
@@ -12,7 +12,6 @@ export const TutorialModal: React.FC<TutorialModalProps> = ({ isOpen, onClose })
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-fade-in select-none">
       <div className="bg-white rounded-2xl max-w-lg w-full border border-[#E2E8F0] shadow-2xl overflow-hidden text-left flex flex-col font-sans">
-        
         {/* Header */}
         <div className="px-6 py-4 border-b border-[#E2E8F0] flex items-center justify-between bg-slate-50">
           <div className="flex items-center space-x-2.5">
@@ -36,8 +35,8 @@ export const TutorialModal: React.FC<TutorialModalProps> = ({ isOpen, onClose })
               1
             </span>
             <div>
-              <strong className="text-slate-900 block text-sm mb-0.5">Konfigurasi API Key Gemini Anda:</strong>
-              Masukkan Gemini API Key pada kolom <strong>API KEY GEMINI</strong> di panel kiri. Anda dapat mencentang <em>"Simpan API key di browser ini"</em> agar tersimpan di sesi browser lokal Anda.
+              <strong className="text-slate-900 block text-sm mb-0.5">Respon 100% Real-Time AI (Tanpa Dummy):</strong>
+              Seluruh pertanyaan dijawab langsung secara real-time oleh mesin AI server melalui OpenRouter/DeepSeek dengan acuan basis pengetahuan resmi RS PT Umbrella Corp.
             </div>
           </div>
 
@@ -46,8 +45,8 @@ export const TutorialModal: React.FC<TutorialModalProps> = ({ isOpen, onClose })
               2
             </span>
             <div>
-              <strong className="text-slate-900 block text-sm mb-0.5">Kustomisasi Basis Pengetahuan Rumah Sakit:</strong>
-              Pada editor <strong>KONTEKS BASIS PENGETAHUAN</strong>, Anda bebas mengubah atau memperbarui informasi resmi RS (jadwal praktik dokter, ketersediaan kamar rawat inap VIP, aturan BPJS, dan alur IGD). Gemini AI akan menjawab berdasarkan konteks ini.
+              <strong className="text-slate-900 block text-sm mb-0.5">Panggilan Suara &amp; Speech-to-Text:</strong>
+              Gunakan tombol <strong>Telepon CS</strong> atau ikon mikrofon di kolom input untuk berbicara langsung dengan Asisten AI yang didukung transkripsi dan suara Deepgram.
             </div>
           </div>
 
@@ -56,8 +55,8 @@ export const TutorialModal: React.FC<TutorialModalProps> = ({ isOpen, onClose })
               3
             </span>
             <div>
-              <strong className="text-slate-900 block text-sm mb-0.5">Lampirkan Dokumen Tambahan (Opsional):</strong>
-              Gunakan tombol <em>Pilih Berkas</em> jika memiliki SOP atau katalog tarif dalam format teks atau PDF untuk disertakan ke dalam pemahaman asisten AI.
+              <strong className="text-slate-900 block text-sm mb-0.5">Lampirkan Dokumen Pendukung (Opsional):</strong>
+              Gunakan tombol klip kertas di kolom input untuk mengunggah berkas PDF, teks, atau Markdown agar dibaca dan dijadikan konteks tambahan oleh Asisten AI.
             </div>
           </div>
 
@@ -66,8 +65,8 @@ export const TutorialModal: React.FC<TutorialModalProps> = ({ isOpen, onClose })
               4
             </span>
             <div>
-              <strong className="text-slate-900 block text-sm mb-0.5">Respon Real-Time 100% AI (Tanpa Dummy):</strong>
-              Ketik pertanyaan di kolom percakapan kanan atau klik kartu contoh pertanyaan. Jika API Key belum terisi, sistem akan memandu Anda untuk melengkapinya terlebih dahulu di panel Pengaturan.
+              <strong className="text-slate-900 block text-sm mb-0.5">Reservasi &amp; Rekam Medis Terhubung Database:</strong>
+              Riwayat percakapan, reservasi kamar rawat inap, serta rekam medis digital tersimpan langsung ke database Supabase akun Anda.
             </div>
           </div>
         </div>
@@ -78,10 +77,9 @@ export const TutorialModal: React.FC<TutorialModalProps> = ({ isOpen, onClose })
             onClick={onClose}
             className="px-4 py-2 rounded-xl bg-[#E11D48] hover:bg-[#BE123C] text-white font-semibold text-xs shadow-sm transition-colors"
           >
-            Mengerti & Mulai
+            Mengerti &amp; Mulai
           </button>
         </div>
-
       </div>
     </div>
   );

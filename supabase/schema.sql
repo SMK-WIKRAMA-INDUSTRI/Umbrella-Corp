@@ -311,10 +311,35 @@ create policy "medical_records_insert_all"
 
 grant select, insert on public.medical_records to anon, authenticated;
 
--- seed data (idempotent)
-insert into public.medical_records (record_no, patient_name, patient_username, visit_date, doctor, diagnosis, lab, status)
-values
-  ('MR-2024-001', 'Budi Santoso', null, '2024-03-12', 'dr. Andi Pratama, Sp.PD', 'Gastritis akut', 'CBC, H. pylori', 'Selesai'),
-  ('MR-2024-002', 'Budi Santoso', null, '2024-06-05', 'dr. Siti Rahma, Sp.JP', 'Hipertensi stage 1', 'EKG, Lipid profile', 'Selesai'),
-  ('MR-2024-003', 'Budi Santoso', null, '2024-09-18', 'dr. Budi Santoso, Sp.OT', 'Low back pain', 'Rontgen lumbal', 'Dalam proses')
-on conflict (record_no) do nothing;
+-- ============================================
+-- Visit Requests (permintaan kunjungan dari halaman kontak)
+-- ============================================
+create table if not exists public.visit_requests (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references auth.users (id) on delete set null,
+  patient_name text not null,
+  phone text not null,
+  service text not null,
+  unit text,
+  reason text,
+  status text not null default 'pending',
+  created_at timestamptz not null default now()
+);
+
+alter table public.visit_requests enable row level security;
+
+drop policy if exists "visit_requests_insert_all" on public.visit_requests;
+create policy "visit_requests_insert_all"
+  on public.visit_requests
+  for insert
+  to anon, authenticated
+  with check (true);
+
+drop policy if exists "visit_requests_select_own" on public.visit_requests;
+create policy "visit_requests_select_own"
+  on public.visit_requests
+  for select
+  to anon, authenticated
+  using (user_id is null or user_id = auth.uid());
+
+grant select, insert on public.visit_requests to anon, authenticated;

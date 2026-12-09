@@ -71,20 +71,21 @@ export const RoomBookingModal: React.FC<RoomBookingModalProps> = ({
     setSubmitting(true);
     const bookingCode = `UMB-RM-${Date.now().toString().slice(-6)}`;
     try {
-      if (isSupabaseConfigured) {
-        const { error: dbError } = await supabase.from('room_bookings').insert({
-          booking_code: bookingCode,
-          patient_name: patientName.trim(),
-          phone: phone.trim(),
-          room_class: roomClass,
-          bed_id: defaultBedId || null,
-          nights,
-          notes: notes.trim() || null,
-          total_amount: total,
-          status: 'pending',
-        });
-        if (dbError) throw dbError;
+      if (!isSupabaseConfigured) {
+        throw new Error('Database Supabase belum dikonfigurasi. Reservasi kamar tidak dapat disimpan.');
       }
+      const { error: dbError } = await supabase.from('room_bookings').insert({
+        booking_code: bookingCode,
+        patient_name: patientName.trim(),
+        phone: phone.trim(),
+        room_class: roomClass,
+        bed_id: defaultBedId || null,
+        nights,
+        notes: notes.trim() || null,
+        total_amount: total,
+        status: 'pending',
+      });
+      if (dbError) throw dbError;
       setReceipt({
         bookingCode,
         patientName: patientName.trim(),

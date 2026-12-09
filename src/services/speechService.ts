@@ -7,6 +7,7 @@
 
 export interface SmartSTTOptions {
   forceDeepgram?: boolean;
+  silenceStopMs?: number;
   onInterimResult?: (interimText: string) => void;
   onFinalResult: (finalText: string) => void;
   onStateChange: (state: 'listening' | 'transcribing' | 'idle', message?: string) => void;
@@ -140,7 +141,7 @@ export async function synthesizeSpeechResponse(text: string): Promise<Response> 
   }
 
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 15000);
+  const timeoutId = setTimeout(() => controller.abort(), 30000);
   try {
     const response = await fetch('/api/tts', {
       method: 'POST',
@@ -250,6 +251,7 @@ export async function startSmartSpeechRecognition(options: SmartSTTOptions): Pro
       rec.maxAlternatives = 1;
 
       let finalAccumulatedText = '';
+      let latestDisplayText = '';
 
       rec.onstart = () => {
         if (!active) return;
@@ -271,8 +273,19 @@ export async function startSmartSpeechRecognition(options: SmartSTTOptions): Pro
         const displayText = (finalAccumulatedText + interim).trim();
         if (displayText) {
           hasUserSpoken = true;
+          latestDisplayText = displayText;
           if (options.onInterimResult) {
             options.onInterimResult(displayText);
+          }
+          if (options.silenceStopMs && options.silenceStopMs > 0) {
+            if (silenceTimeout) clearTimeout(silenceTimeout);
+            silenceTimeout = setTimeout(() => {
+              if (!active) return;
+              options.onStateChange('transcribing', 'Memproses ucapan...');
+              try {
+                rec.stop();
+              } catch (_) {}
+            }, options.silenceStopMs);
           }
         }
       };
@@ -285,7 +298,7 @@ export async function startSmartSpeechRecognition(options: SmartSTTOptions): Pro
       };
 
       rec.onend = () => {
-        const text = finalAccumulatedText.trim();
+        const text = (finalAccumulatedText.trim() || latestDisplayText.trim());
         cleanup();
         options.onStateChange('idle');
         if (text) {
@@ -620,8 +633,8 @@ export async function startBargeInDetector(
     source.connect(analyser);
 
     const buffer = new Uint8Array(analyser.fftSize);
-    const BARGE_IN_RMS_THRESHOLD = 13;
-    const REQUIRED_CONSECUTIVE_FRAMES = 6;
+    const BARGE_IN_RMS_THRESHOLD = 24;
+    const REQUIRED_CONSECUTIVE_FRAMES = 12;
     let consecutiveHits = 0;
 
     const check = () => {
@@ -649,12 +662,12 @@ export async function startBargeInDetector(
       rafId = requestAnimationFrame(check);
     };
 
-    // Beri jeda 250ms sebelum aktif agar bunyi klik/awal audio tidak memicu barge-in
+    // Beri jeda 450ms sebelum aktif agar bunyi klik/awal audio tidak memicu barge-in
     setTimeout(() => {
       if (active) {
         rafId = requestAnimationFrame(check);
       }
-    }, 250);
+    }, 450);
   } catch {
     stop();
   }
