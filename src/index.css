@@ -242,3 +242,76 @@
 .animate-fade-in {
   animation: fade-in 0.2s ease-out forwards;
 }
+
+/* Small responsive refinements: preserve desktop layout and improve mobile fit. */
+@media (max-width: 640px) {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+
+  #navigation.u-header {
+    min-height: 58px;
+  }
+
+  #navigation .nav__logo {
+    max-width: calc(100vw - 112px);
+  }
+
+  #navigation .nav__toggle {
+    min-height: 42px;
+    padding-inline: 12px;
+  }
+
+  .u-page .wrap {
+    width: min(calc(100% - 24px), 1216px);
+  }
+
+  .chat-scroll-area {
+    padding: 8px 10px;
+  }
+
+  .chat-empty-state {
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+
+  .chat-input-dock {
+    padding: 6px 8px 8px;
+  }
+
+  .chat-quick-chips {
+    padding-top: 2px;
+    padding-bottom: 2px;
+  }
+
+  .chat-playground form.relative.flex.items-end {
+    border-radius: 14px;
+  }
+}
+
+@media (max-width: 420px) {
+  #navigation .nav__word {
+    font-size: 16px;
+  }
+
+  #navigation .nav__logo {
+    gap: 7px;
+    padding-right: 10px;
+  }
+
+  #navigation .nav__toggle {
+    gap: 7px;
+  }
+
+  .u-page .wrap {
+    width: min(calc(100% - 20px), 1216px);
+  }
+}
+
+@media (max-height: 680px) {
+  .u-page {
+    min-height: 100svh;
+  }
+}

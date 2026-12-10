@@ -1126,17 +1126,17 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
   };
 
   return (
-    <div className="flex-1 h-full min-h-0 flex flex-col bg-slate-50/70 select-text relative">
+    <div className="chat-playground flex-1 h-full min-h-0 flex flex-col bg-slate-50/70 select-text relative">
 
       {/* Area Chat Utama: Berpusat, Nyaman & Pas Layar */}
-      <div className="flex-1 overflow-y-auto px-3.5 sm:px-6 py-3 min-h-0 flex flex-col items-center justify-start">
+      <div className="chat-scroll-area flex-1 overflow-y-auto px-3.5 sm:px-6 py-3 min-h-0 flex flex-col items-center justify-start">
         <div className={`w-full max-w-3xl flex-1 flex flex-col ${messages.length === 0 ? 'justify-start' : 'justify-between'}`}>
 
           {messages.length === 0 ? (
             /* ============================================================ */
             /* EMPTY STATE: Tampilan Awal yang Tenang & Terstruktur         */
             /* ============================================================ */
-            <div className="my-auto py-3 sm:py-4 flex flex-col items-center text-center select-none w-full max-w-2xl mx-auto">
+            <div className="chat-empty-state my-auto py-3 sm:py-4 flex flex-col items-center text-center select-none w-full max-w-2xl mx-auto">
 
               {/* Logo RS Umbrella */}
               <div className="mb-3 sm:mb-4 w-12 h-12 rounded-2xl bg-[#E11D48] flex items-center justify-center text-white shadow-sm ring-4 ring-rose-50">
@@ -1381,11 +1381,11 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
       {/* ============================================================ */}
       {/* FLOATING INPUT DOCK                                          */}
       {/* ============================================================ */}
-      <div className="w-full bg-white border-t border-[#E2E8F0] p-3 flex-shrink-0 select-none z-20">
+      <div className="chat-input-dock w-full bg-white border-t border-[#E2E8F0] p-3 flex-shrink-0 select-none z-20">
         <div className="max-w-3xl mx-auto w-full space-y-2">
 
           {/* Quick Follow-up Chips */}
-          <div className="flex items-center space-x-2 overflow-x-auto no-scrollbar py-0.5">
+          <div className="chat-quick-chips flex items-center space-x-2 overflow-x-auto no-scrollbar py-0.5">
             <button
               type="button"
               onClick={() => {
