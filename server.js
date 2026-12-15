@@ -597,7 +597,7 @@ async function requestHandler(req, res) {
   );
   res.setHeader(
     "Content-Security-Policy",
-    "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; worker-src 'self' blob: https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https: blob:; media-src 'self' blob: data:; connect-src 'self' https://openrouter.ai https://api.deepseek.com https://*.supabase.co wss://*.supabase.co https://api.deepgram.com wss://api.deepgram.com https://cdnjs.cloudflare.com; frame-src 'self' https://www.google.com https://maps.google.com;",
+    "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://app.sandbox.midtrans.com https://app.midtrans.com https://snap-assets.al-pc-id-b.cdn.gtflabs.io; worker-src 'self' blob: https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https: blob:; media-src 'self' blob: data:; connect-src 'self' https://openrouter.ai https://api.deepseek.com https://*.supabase.co wss://*.supabase.co https://api.deepgram.com wss://api.deepgram.com https://cdnjs.cloudflare.com https://app.sandbox.midtrans.com https://app.midtrans.com https://api.sandbox.midtrans.com https://api.midtrans.com https://*.midtrans.com; frame-src 'self' https://www.google.com https://maps.google.com https://app.sandbox.midtrans.com https://app.midtrans.com https://*.midtrans.com;",
   );
 
   // CORS - Restrictive default
@@ -634,9 +634,78 @@ async function requestHandler(req, res) {
           openrouter: Boolean(OPENROUTER_API_KEY),
           deepseek: Boolean(DEEPSEEK_API_KEY),
           gemini: Boolean(GEMINI_API_KEY),
+          midtrans: Boolean(process.env.MIDTRANS_SERVER_KEY),
         },
       }),
     );
+    return;
+  }
+
+  // API Route: Midtrans Snap Token (Sandbox)
+  if (req.url === "/api/midtrans-token" && req.method === "POST") {
+    if (isRateLimited(clientIp)) {
+      res.writeHead(429, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "RATE_LIMIT_EXCEEDED" }));
+      return;
+    }
+    const serverKey = process.env.MIDTRANS_SERVER_KEY || "";
+    if (!serverKey) {
+      res.writeHead(500, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "MIDTRANS_SERVER_KEY belum diset di environment server." }));
+      return;
+    }
+    let body = {};
+    try {
+      body = await readJsonBody(req, 50 * 1024);
+    } catch (e) {
+      res.writeHead(400, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: e.message || "Invalid JSON body" }));
+      return;
+    }
+    const { orderCode, totalAmount, customerName, items } = body || {};
+    if (!orderCode || !totalAmount || !Array.isArray(items) || items.length === 0) {
+      res.writeHead(400, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "Payload tidak lengkap (orderCode, totalAmount, items)." }));
+      return;
+    }
+    try {
+      const isProduction = String(process.env.MIDTRANS_IS_PRODUCTION || "false") === "true";
+      const baseUrl = isProduction
+        ? "https://app.midtrans.com/snap/v1/transactions"
+        : "https://app.sandbox.midtrans.com/snap/v1/transactions";
+      const auth = Buffer.from(`${serverKey}:`).toString("base64");
+      const payload = {
+        transaction_details: { order_id: String(orderCode), gross_amount: Number(totalAmount) },
+        customer_details: { first_name: String(customerName || "Pasien RS Umbrella").substring(0, 50) },
+        item_details: items.map((it) => ({
+          id: String(it.id || "item").substring(0, 50),
+          price: Number(it.price || 0),
+          quantity: Number(it.quantity || 1),
+          name: String(it.name || "Produk").substring(0, 50),
+        })),
+        credit_card: { secure: true },
+      };
+      const mtRes = await fetch(baseUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+          Authorization: `Basic ${auth}`,
+        },
+        body: JSON.stringify(payload),
+      });
+      const data = await mtRes.json();
+      if (!mtRes.ok) {
+        res.writeHead(mtRes.status, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: data?.error_messages?.join(", ") || data?.message || "Midtrans error", detail: data }));
+        return;
+      }
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ token: data.token, redirect_url: data.redirect_url }));
+    } catch (err) {
+      res.writeHead(500, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: err?.message || "Midtrans token error" }));
+    }
     return;
   }
 

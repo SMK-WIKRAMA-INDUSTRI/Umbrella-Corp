@@ -343,3 +343,100 @@ create policy "visit_requests_select_own"
   using (user_id is null or user_id = auth.uid());
 
 grant select, insert on public.visit_requests to anon, authenticated;
+-- ============================================
+-- Role admin/user pada tabel users (custom)
+-- ============================================
+alter table if exists public.users add column if not exists role text not null default 'user';
+
+-- Set admin manual (contoh):
+-- update public.users set role = 'admin' where username = 'admin';
+
+-- ============================================
+-- Marketplace: products, carts, orders
+-- ============================================
+create table if not exists public.products (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  slug text unique,
+  category text,
+  description text,
+  price bigint not null default 0,
+  stock integer not null default 0,
+  image_url text,
+  is_active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.cart_items (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references auth.users (id) on delete cascade,
+  username text,
+  product_id uuid references public.products (id) on delete cascade,
+  qty integer not null default 1,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (username, product_id)
+);
+
+create table if not exists public.orders (
+  id uuid primary key default gen_random_uuid(),
+  order_code text not null unique,
+  user_id uuid references auth.users (id) on delete set null,
+  username text,
+  customer_name text,
+  total_amount bigint not null default 0,
+  status text not null default 'pending', -- pending | paid | failed | expired
+  payment_method text default 'midtrans_snap',
+  midtrans_token text,
+  midtrans_redirect_url text,
+  midtrans_transaction_status text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.order_items (
+  id uuid primary key default gen_random_uuid(),
+  order_id uuid references public.orders (id) on delete cascade,
+  product_id uuid references public.products (id) on delete set null,
+  product_name text,
+  price bigint not null default 0,
+  qty integer not null default 1,
+  subtotal bigint not null default 0
+);
+
+alter table public.products enable row level security;
+alter table public.cart_items enable row level security;
+alter table public.orders enable row level security;
+alter table public.order_items enable row level security;
+
+-- products: semua bisa baca produk aktif, admin kelola (untuk prototype izinkan insert/update anon/auth)
+drop policy if exists "products_select_all" on public.products;
+create policy "products_select_all" on public.products for select to anon, authenticated using (true);
+drop policy if exists "products_write_all" on public.products;
+create policy "products_write_all" on public.products for all to anon, authenticated using (true) with check (true);
+
+-- cart/orders: prototype (longgarkan). Untuk produksi, batasi by auth.uid().
+drop policy if exists "cart_items_all" on public.cart_items;
+create policy "cart_items_all" on public.cart_items for all to anon, authenticated using (true) with check (true);
+drop policy if exists "orders_all" on public.orders;
+create policy "orders_all" on public.orders for all to anon, authenticated using (true) with check (true);
+drop policy if exists "order_items_all" on public.order_items;
+create policy "order_items_all" on public.order_items for all to anon, authenticated using (true) with check (true);
+
+grant select, insert, update, delete on public.products to anon, authenticated;
+grant select, insert, update, delete on public.cart_items to anon, authenticated;
+grant select, insert, update, delete on public.orders to anon, authenticated;
+grant select, insert, update, delete on public.order_items to anon, authenticated;
+
+-- seed produk contoh
+insert into public.products (name, slug, category, description, price, stock, image_url, is_active)
+values
+  ('Paracetamol 500mg', 'paracetamol-500mg', 'Demam & Nyeri', 'Meredakan demam dan nyeri ringan-sedang.', 15000, 100, 'https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?auto=format&fit=crop&w=600&q=60', true),
+  ('Ibuprofen 400mg', 'ibuprofen-400mg', 'Demam & Nyeri', 'Antiinflamasi untuk nyeri, demam, dan peradangan.', 28000, 80, 'https://images.unsplash.com/photo-1550572017-edd951aa8f72?auto=format&fit=crop&w=600&q=60', true),
+  ('Oralit Sachet', 'oralit-sachet', 'Pencernaan', 'Mengganti cairan dan elektrolit saat diare/dehidrasi.', 5000, 200, 'https://images.unsplash.com/photo-1626716493137-b67fe9501e76?auto=format&fit=crop&w=600&q=60', true),
+  ('Antasida DOEN', 'antasida-doen', 'Pencernaan', 'Meredakan maag, nyeri ulu hati, dan kembung.', 12000, 120, 'https://images.unsplash.com/photo-1631549916768-4119b2e5f926?auto=format&fit=crop&w=600&q=60', true),
+  ('OBH Batuk Sirup', 'obh-batuk-sirup', 'Batuk & Flu', 'Meredakan batuk berdahak dan melegakan tenggorokan.', 25000, 90, 'https://images.unsplash.com/photo-1607619056574-7b8d3ee536b2?auto=format&fit=crop&w=600&q=60', true),
+  ('Vitamin C 500mg', 'vitamin-c-500mg', 'Vitamin & Imun', 'Membantu menjaga daya tahan tubuh.', 30000, 150, 'https://images.unsplash.com/photo-1512069772995-ec65ed45afd6?auto=format&fit=crop&w=600&q=60', true),
+  ('Cetirizine 10mg', 'cetirizine-10mg', 'Alergi', 'Meredakan gejala alergi seperti gatal, bersin, dan pilek alergi.', 18000, 100, 'https://images.unsplash.com/photo-1587854692152-cbe660dbde88?auto=format&fit=crop&w=600&q=60', true),
+  ('Salep Antiseptik', 'salep-antiseptik', 'Luka & Kulit', 'Mencegah infeksi pada luka ringan.', 20000, 70, 'https://images.unsplash.com/photo-1563213126-a4273aed2016?auto=format&fit=crop&w=600&q=60', true)
+on conflict (slug) do nothing;

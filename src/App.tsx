@@ -18,6 +18,14 @@ import {
   persistMessage,
   startNewSession,
 } from './services/chatSessionService';
+import {
+  parseReferralText,
+  saveReferralLetter,
+  loadReferralLetter,
+  clearReferralLetter,
+  type ReferralLetterData,
+} from './services/referralLetterService';
+import { recommendMedicines, formatRecommendationText, DEFAULT_PRODUCTS } from './services/marketplaceService';
 
 export const App: React.FC = () => {
   const { user } = useAuth();
@@ -56,6 +64,7 @@ export const App: React.FC = () => {
   const [systemContext] = useState<string>(DEFAULT_HOSPITAL_CONTEXT);
   const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
   const [uploadedDocumentText, setUploadedDocumentText] = useState<string>('');
+  const [referralLetter, setReferralLetter] = useState<ReferralLetterData | null>(() => loadReferralLetter());
 
   // 3. Status Modal Panduan Penggunaan
   const [isTutorialOpen, setIsTutorialOpen] = useState<boolean>(false);
@@ -127,10 +136,19 @@ export const App: React.FC = () => {
         forceAI,
       });
 
+      const rec = recommendMedicines(`${queryText}\n${aiText}`, DEFAULT_PRODUCTS);
+      const finalText = rec
+        ? `${aiText}${formatRecommendationText(rec)}\n[[MED_REC]]${JSON.stringify({
+            symptoms: rec.symptoms,
+            note: rec.note,
+            products: rec.products.map((p) => ({ id: p.id, name: p.name, slug: p.slug, category: p.category, description: p.description, price: p.price, stock: p.stock, image_url: p.image_url })),
+          })}[[/MED_REC]]`
+        : aiText;
+
       const aiMessage: ChatItem = {
         id: `ai-${Date.now()}`,
         sender: 'ai',
-        text: aiText,
+        text: finalText,
         timestamp: getCurrentWIB(),
       };
 
@@ -138,7 +156,7 @@ export const App: React.FC = () => {
       if (sessionId) {
         void persistMessage(sessionId, aiMessage);
       }
-      return aiText;
+      return finalText;
     } catch (error: any) {
       console.error('AI API Call Error:', error);
 
@@ -209,7 +227,12 @@ export const App: React.FC = () => {
         onOpenTutorial={() => setIsTutorialOpen(true)}
         onBackToHome={() => setCurrentView('landing')}
         messageCount={messages.length}
-          onOpenAuth={(mode) => { setAuthMode(mode); setIsAuthOpen(true); }}
+        onOpenAuth={(mode) => { setAuthMode(mode); setIsAuthOpen(true); }}
+        referralLetter={referralLetter}
+        onClearReferral={() => {
+          clearReferralLetter();
+          setReferralLetter(null);
+        }}
       />
 
       {/* Area Chatbot Penuh (Tanpa sidebar pengaturan, user langsung pakai) */}
@@ -226,6 +249,9 @@ export const App: React.FC = () => {
             setUploadedFileName(file.name);
             if (extractedText) {
               setUploadedDocumentText((prev) => (prev ? prev + '\n\n' + extractedText : extractedText));
+              const parsed = parseReferralText(extractedText, file.name);
+              setReferralLetter(parsed);
+              saveReferralLetter(parsed);
             }
           }}
         />

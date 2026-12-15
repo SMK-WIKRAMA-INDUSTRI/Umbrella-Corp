@@ -18,6 +18,7 @@ interface AuthContextValue {
   profile: AuthProfile | null;
   loading: boolean;
   isConfigured: boolean;
+  isAdmin: boolean;
   signIn: (username: string, password: string) => Promise<{ error: string | null }>;
   signUp: (payload: {
     username: string;
@@ -52,7 +53,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
     const { data, error } = await supabase
       .from('users')
-      .select('id, username, created_at')
+      .select('id, username, created_at, role')
       .eq('username', username)
       .maybeSingle();
     if (!error && data) {
@@ -62,7 +63,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         full_name: null,
         phone: null,
         nik: null,
-        role: 'patient',
+        role: (data as any).role ?? 'user',
         created_at: data.created_at ?? null,
       });
     } else {
@@ -72,7 +73,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         full_name: null,
         phone: null,
         nik: null,
-        role: 'patient',
+        role: (authUser?.user_metadata?.role as string | undefined) ?? 'user',
         created_at: authUser?.created_at ?? null,
       });
     }
@@ -160,6 +161,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const { error: insertError } = await supabase.from('users').insert({
           username,
           password: payload.password,
+          role: 'user',
           created_at: new Date().toISOString(),
         });
         if (insertError) {
@@ -183,6 +185,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setProfile(null);
   };
 
+  const isAdmin = profile?.role === 'admin';
+
   return (
     <AuthContext.Provider
       value={{
@@ -191,6 +195,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         profile,
         loading,
         isConfigured: isSupabaseConfigured,
+        isAdmin,
         signIn,
         signUp,
         signOut,

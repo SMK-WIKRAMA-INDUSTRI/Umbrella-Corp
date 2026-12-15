@@ -2,8 +2,10 @@ import React, { useState, useRef, useEffect } from 'react';
 import { BookOpen, LogOut, User as UserIcon } from 'lucide-react';
 import { MedicalRecordsModal } from './MedicalRecordsModal';
 import { LocationMapModal } from './LocationMapModal';
+import { MarketplaceModal } from './MarketplaceModal';
 import { UmbrellaLogo } from './UmbrellaLogo';
 import { useAuth } from '../contexts/AuthContext';
+import type { ReferralLetterData } from '../services/referralLetterService';
 import '../styles/umbrella-8b.css';
 
 interface PlaygroundHeaderProps {
@@ -11,6 +13,8 @@ interface PlaygroundHeaderProps {
   onBackToHome: () => void;
   messageCount: number;
   onOpenAuth?: (mode: 'login' | 'register') => void;
+  referralLetter?: ReferralLetterData | null;
+  onClearReferral?: () => void;
 }
 
 export const PlaygroundHeader: React.FC<PlaygroundHeaderProps> = ({
@@ -18,12 +22,15 @@ export const PlaygroundHeader: React.FC<PlaygroundHeaderProps> = ({
   onBackToHome,
   messageCount,
   onOpenAuth,
+  referralLetter,
+  onClearReferral,
 }) => {
   const { user, profile, signOut } = useAuth();
   const [medicalOpen, setMedicalOpen] = useState(false);
   const [locationOpen, setLocationOpen] = useState(false);
+  const [marketplaceOpen, setMarketplaceOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [activeNav, setActiveNav] = useState<'beranda' | 'chatbot' | 'rekam-medis' | 'peta-lokasi'>('chatbot');
+  const [activeNav, setActiveNav] = useState<'beranda' | 'chatbot' | 'rekam-medis' | 'marketplace' | 'peta-lokasi'>('chatbot');
 
   const navToggleRef = useRef<HTMLButtonElement>(null);
   const navCloseRef = useRef<HTMLButtonElement>(null);
@@ -36,6 +43,12 @@ export const PlaygroundHeader: React.FC<PlaygroundHeaderProps> = ({
     };
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
+  useEffect(() => {
+    const openFromChat = () => setMarketplaceOpen(true);
+    window.addEventListener('umbrella:add-to-cart', openFromChat as EventListener);
+    return () => window.removeEventListener('umbrella:add-to-cart', openFromChat as EventListener);
   }, []);
 
   useEffect(() => {
@@ -56,13 +69,15 @@ export const PlaygroundHeader: React.FC<PlaygroundHeaderProps> = ({
         navToggleRef.current?.focus();
       } else if (medicalOpen) {
         setMedicalOpen(false);
+      } else if (marketplaceOpen) {
+        setMarketplaceOpen(false);
       } else if (locationOpen) {
         setLocationOpen(false);
       }
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [isMobileMenuOpen, medicalOpen, locationOpen]);
+  }, [isMobileMenuOpen, medicalOpen, marketplaceOpen, locationOpen]);
 
   const navItems = [
     {
@@ -79,6 +94,11 @@ export const PlaygroundHeader: React.FC<PlaygroundHeaderProps> = ({
       id: 'rekam-medis' as const,
       label: 'Rekam Medis',
       onClick: () => setMedicalOpen(true),
+    },
+    {
+      id: 'marketplace' as const,
+      label: 'Marketplace Obat',
+      onClick: () => setMarketplaceOpen(true),
     },
     {
       id: 'peta-lokasi' as const,
@@ -134,6 +154,9 @@ export const PlaygroundHeader: React.FC<PlaygroundHeaderProps> = ({
               <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white border border-slate-200 text-xs font-bold text-[#0F172A]">
                 <UserIcon className="w-3.5 h-3.5 text-[#E11D48]" aria-hidden="true" />
                 <span>{profile?.username || user.email?.split('@')[0]}</span>
+                {profile?.role === 'admin' && (
+                  <span className="ml-1 px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-700 text-[10px] font-extrabold uppercase">Admin</span>
+                )}
               </span>
               <button
                 type="button"
@@ -286,7 +309,13 @@ export const PlaygroundHeader: React.FC<PlaygroundHeaderProps> = ({
         </div>
       </header>
 
-      <MedicalRecordsModal isOpen={medicalOpen} onClose={() => setMedicalOpen(false)} />
+      <MedicalRecordsModal
+        isOpen={medicalOpen}
+        onClose={() => setMedicalOpen(false)}
+        referralLetter={referralLetter}
+        onClearReferral={onClearReferral}
+      />
+      <MarketplaceModal isOpen={marketplaceOpen} onClose={() => setMarketplaceOpen(false)} />
       <LocationMapModal isOpen={locationOpen} onClose={() => setLocationOpen(false)} />
     </>
   );

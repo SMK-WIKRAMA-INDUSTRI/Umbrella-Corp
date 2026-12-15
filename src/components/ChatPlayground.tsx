@@ -46,6 +46,22 @@ export interface ChatItem {
   isError?: boolean;
 }
 
+type MedRecProduct = { id: string; name: string; slug: string; category: string; description: string; price: number; stock: number; image_url: string };
+type MedRecPayload = { symptoms: string[]; note: string; products: MedRecProduct[] };
+
+const MED_REC_RE = /\n?\[\[MED_REC\]\]([\s\S]*?)\[\[\/MED_REC\]\]/;
+
+export const parseMedRec = (text: string): { cleanText: string; rec: MedRecPayload | null } => {
+  const m = (text || '').match(MED_REC_RE);
+  if (!m) return { cleanText: text || '', rec: null };
+  try {
+    const rec = JSON.parse(m[1]) as MedRecPayload;
+    return { cleanText: (text || '').replace(MED_REC_RE, '').trim(), rec };
+  } catch {
+    return { cleanText: (text || '').replace(MED_REC_RE, '').trim(), rec: null };
+  }
+};
+
 interface ChatPlaygroundProps {
   messages: ChatItem[];
   isLoading: boolean;
@@ -818,7 +834,7 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
 
   const handleCopyText = (id: string, text: string) => {
     // Bersihkan format markdown (seperti **, *, ###, #, dll) saat disalin ke clipboard
-    const cleanText = stripMarkdown(text);
+    const cleanText = stripMarkdown(text.replace(MED_REC_RE, ''));
     navigator.clipboard.writeText(cleanText);
     setCopiedId(id);
     setTimeout(() => setCopiedId(null), 2500);
@@ -914,7 +930,7 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
         console.warn('Gagal membaca berkas:', file.name, err);
       }
     }
-    setDocStatus(success > 0 ? `${success} dokumen berhasil dibaca` : 'Tidak ada dokumen yang dapat dibaca');
+    setDocStatus(success > 0 ? `${success} dokumen berhasil dibaca (surat rujukan tersimpan)` : 'Tidak ada dokumen yang dapat dibaca');
     setIsProcessingDoc(false);
     if (e.target) e.target.value = '';
   };
@@ -946,8 +962,9 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
     speakingIdRef.current = id;
 
     const cleanSpeech = text
+      .replace(MED_REC_RE, '')
       .replace(/\*\*/g, '')
-      .replace(/•/g, '')
+      .replace(/�/g, '')
       .replace(/[#*_-]/g, ' ')
       .trim();
 
@@ -1231,6 +1248,7 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
 
                 // PESAN DARI AI ASSISTANT (UMBRELLA HEALTHCARE)
                 const isSpeaking = speakingId === m.id;
+                const parsed = parseMedRec(m.text);
                 return (
                   <div key={m.id} className="flex items-start space-x-3 text-left group">
                     {/* Avatar RS Umbrella */}
@@ -1252,7 +1270,7 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
 
                         {/* Tombol Suara (Text-to-Speech) */}
                         <button
-                          onClick={() => handleToggleSpeak(m.id, m.text)}
+                          onClick={() => handleToggleSpeak(m.id, parsed.cleanText)}
                           className={`inline-flex min-h-[36px] sm:min-h-[32px] items-center space-x-1 text-xs px-2.5 py-1.5 rounded-lg border transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E11D48] focus-visible:ring-offset-2 ${isSpeaking
                             ? 'bg-rose-50 text-[#BE123C] border-rose-200 font-medium'
                             : 'bg-white text-slate-500 border-[#E2E8F0] hover:text-[#0F172A] hover:border-slate-300'
@@ -1283,8 +1301,41 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
                             : 'bg-white border-[#E2E8F0] text-slate-800'
                           } ${seniorMode ? 'text-base sm:text-[17px] leading-relaxed sm:leading-loose' : 'text-[13.5px] sm:text-sm leading-relaxed'}`}
                       >
-                        {renderFormattedText(m.text)}
+                        {renderFormattedText(parsed.cleanText)}
                       </div>
+
+                      {parsed.rec && parsed.rec.products?.length > 0 && (
+                        <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          {parsed.rec.products.map((p) => (
+                            <div key={p.id || p.slug} className="rounded-xl border border-rose-100 bg-rose-50/40 overflow-hidden">
+                              <div className="p-3 flex gap-3">
+                                <div className="w-16 h-16 rounded-lg bg-white border border-slate-100 overflow-hidden flex-shrink-0">
+                                  {p.image_url ? <img src={p.image_url} alt={p.name} className="w-full h-full object-cover" /> : null}
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                  <p className="text-[10px] font-bold uppercase tracking-wide text-rose-600">{p.category || 'Obat'}</p>
+                                  <p className="text-sm font-bold text-[#0F172A] leading-snug">{p.name}</p>
+                                  <p className="text-xs text-slate-500 mt-0.5 line-clamp-2">{p.description}</p>
+                                  <p className="text-sm font-extrabold text-[#0F172A] mt-1">Rp {Number(p.price || 0).toLocaleString('id-ID')}</p>
+                                </div>
+                              </div>
+                              <div className="px-3 pb-3">
+                                <button
+                                  onClick={() => {
+                                    window.dispatchEvent(new CustomEvent('umbrella:add-to-cart', { detail: p }));
+                                  }}
+                                  className="w-full py-2 rounded-lg bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs font-bold transition-colors"
+                                >
+                                  Tambah ke Keranjang
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                          <p className="sm:col-span-2 text-[11px] text-slate-500 px-1">
+                            Rekomendasi ini bersifat edukatif. Gunakan sesuai aturan pakai & konsultasikan ke dokter/apoteker bila perlu.
+                          </p>
+                        </div>
+                      )}
 
                       {/* Action Bar Bawah Pesan AI */}
                       {!m.isError && (
@@ -1292,7 +1343,7 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
                           <div className="flex items-center space-x-3">
                             {/* Tombol Salin */}
                             <button
-                              onClick={() => handleCopyText(m.id, m.text)}
+                              onClick={() => handleCopyText(m.id, parsed.cleanText)}
                               className="min-h-[36px] hover:text-slate-700 transition-colors inline-flex items-center space-x-1 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E11D48] focus-visible:rounded"
                               title="Salin jawaban ini ke clipboard"
                               aria-label="Salin jawaban ini ke clipboard"
@@ -1538,8 +1589,8 @@ export const ChatPlayground: React.FC<ChatPlaygroundProps> = ({
                 onClick={() => fileInputRef.current?.click()}
                 disabled={isProcessingDoc || isLoading}
                 className="min-h-10 min-w-10 p-2.5 rounded-xl text-slate-500 hover:text-[#E11D48] hover:bg-rose-50 transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E11D48]"
-                title="Unggah PDF/Dokumen agar chatbot membacanya"
-                aria-label="Unggah dokumen"
+                title="Unggah PDF surat rujukan/dokumen agar chatbot membacanya"
+                aria-label="Unggah surat rujukan atau dokumen"
               >
                 {isProcessingDoc ? (
                   <Loader2 className="w-4 h-4 animate-spin text-[#E11D48]" />
