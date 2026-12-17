@@ -28,7 +28,7 @@ declare global {
   }
 }
 
-const MIDTRANS_CLIENT_KEY = (import.meta as any).env?.VITE_MIDTRANS_CLIENT_KEY || '';
+const MIDTRANS_CLIENT_KEY = (import.meta as any).env?.MIDTRANS_CLIENT_KEY || '';
 
 const loadSnapScript = (): Promise<void> => {
   return new Promise((resolve, reject) => {
@@ -122,7 +122,7 @@ export const MarketplaceModal: React.FC<Props> = ({ isOpen, onClose }) => {
     setMsg(null);
     if (cart.length === 0) { setMsg({ type: 'err', text: 'Keranjang masih kosong.' }); return; }
     if (!MIDTRANS_CLIENT_KEY) {
-      setMsg({ type: 'err', text: 'VITE_MIDTRANS_CLIENT_KEY belum diisi di .env. Lihat panduan setup Midtrans.' });
+      setMsg({ type: 'err', text: 'MIDTRANS_CLIENT_KEY belum diisi di .env. Lihat panduan setup Midtrans.' });
       return;
     }
     setPaying(true);
