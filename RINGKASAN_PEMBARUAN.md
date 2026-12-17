@@ -106,7 +106,7 @@ where username = 'nama_admin';
 ### Environment variable yang diperlukan
 ```env
 # Frontend (Vite)
-VITE_MIDTRANS_CLIENT_KEY=SB-Mid-client-xxxxxxxxxxxxxxxx
+MIDTRANS_CLIENT_KEY=SB-Mid-client-xxxxxxxxxxxxxxxx
 
 # Backend only (JANGAN pakai VITE_)
 MIDTRANS_SERVER_KEY=SB-Mid-server-xxxxxxxxxxxxxxxx
