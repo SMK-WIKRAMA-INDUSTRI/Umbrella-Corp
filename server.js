@@ -46,7 +46,7 @@ const PORT = process.env.PORT || 5000;
 const DEEPSEEK_API_KEY =
   process.env.DEEPSEEK_API_KEY ||
   process.env.VITE_DEEPSEEK_API_KEY ||
-  process.env.VITE_OPENROUTER_API_KEY ||
+  process.env.OPENROUTER_API_KEY ||
   "";
 const DEEPSEEK_MODEL =
   process.env.DEEPSEEK_MODEL ||
@@ -54,7 +54,7 @@ const DEEPSEEK_MODEL =
   "deepseek-chat";
 const OPENROUTER_API_KEY =
   process.env.OPENROUTER_API_KEY ||
-  process.env.VITE_OPENROUTER_API_KEY ||
+  process.env.OPENROUTER_API_KEY ||
   (process.env.VITE_DEEPSEEK_API_KEY?.startsWith("sk-or-v1-")
     ? process.env.VITE_DEEPSEEK_API_KEY
     : "") ||
