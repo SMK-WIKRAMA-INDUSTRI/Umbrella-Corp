@@ -28,7 +28,10 @@ declare global {
   }
 }
 
-const MIDTRANS_CLIENT_KEY = (import.meta as any).env?.MIDTRANS_CLIENT_KEY || '';
+const MIDTRANS_CLIENT_KEY =
+  (import.meta as any).env?.VITE_MIDTRANS_CLIENT_KEY ||
+  (import.meta as any).env?.MIDTRANS_CLIENT_KEY ||
+  '';
 
 const loadSnapScript = (): Promise<void> => {
   return new Promise((resolve, reject) => {
