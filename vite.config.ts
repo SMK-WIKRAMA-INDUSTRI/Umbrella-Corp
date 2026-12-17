@@ -4,6 +4,8 @@ import path from 'path';
 
 // https://vitejs.dev/config/
 export default defineConfig({
+  // Expose VITE_* and only the public Midtrans client key (never expose MIDTRANS_SERVER_KEY).
+  envPrefix: ['VITE_', 'MIDTRANS_CLIENT_KEY'],
   plugins: [react()],
   resolve: {
     alias: {
