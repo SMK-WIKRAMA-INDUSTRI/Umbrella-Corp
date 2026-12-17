@@ -2424,7 +2424,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchAssistant }) =
             <a className="u-link-2" href="#story">
               Tata Kelola &amp; Privasi (Zero PHI)
             </a>
-            <p className="u-caption">IGD 24 Jam · Poliklinik Sen-Sab 08:00-21:00</p>
+            <p className="u-caption">IGD 24 Jam · Poliklinik Senin-Sabtu 08:00-21:00</p>
           </div>
         </div>
       </footer>
